@@ -212,13 +212,26 @@ def member_info(token: str) -> dict:
     return _api("POST", "/community/member/info", token=token, body={}).get("user") or {}
 
 
+def sign_record(token: str) -> dict:
+    """月度签到记录（2026-12-02 起服务端用它替代了 get_current_sign_in_status）。
+
+    data.normal.today_signed 是当日签到判据，data.normal.next_sign_reward 是
+    下一次签到的奖励，data.score 是当前积分（与 member/info 一致）。
+    """
+    return _api("POST", "/community/task/sign_in_record", token=token, body={})
+
+
 def sign_status(token: str) -> bool:
-    data = _api("GET", "/community/task/get_current_sign_in_status", token=token)
-    return bool(data.get("has_sign_in"))
+    return bool((sign_record(token).get("normal") or {}).get("today_signed"))
 
 
 def sign_in(token: str) -> dict:
-    return _api("POST", "/community/task/sign_in", token=token, body={})
+    """当日签到：服务端已下线 /community/task/sign_in，改名 /community/task/common_sign_in。
+
+    响应体没有稳定的奖励字段（官方前端也是签完重拉记录），调用方必须用
+    sign_record 的 today_signed 复核，不要依赖返回内容。
+    """
+    return _api("POST", "/community/task/common_sign_in", token=token, body={})
 
 
 # --------------------------------------------------------------------------- #
@@ -468,11 +481,27 @@ def _exchange_message(data: dict) -> str:
 # 对外快照 / 一键
 # --------------------------------------------------------------------------- #
 def snapshot(token: str) -> dict:
-    user = member_info(token)
-    tasks = task_list(token)
-    exchange_items = exchange_list(token)
-    return {
-        "ok": True,
+    """社区快照。
+
+    2026-12-02 的 404 事故留的坑：签到状态接口被服务端摘掉后，旧实现让整个
+    快照炸掉，连积分、任务都不显示。现在每个分区独立取，坏一块只让那一块留空；
+    唯独 401 继续上抛，那是「令牌失效、需要重新绑定」的信号。
+    """
+    user, user_err = _attempt(member_info, token)
+    tasks, tasks_err = _attempt(task_list, token)
+    exchange_items, exchange_err = _attempt(exchange_list, token)
+    record, sign_err = _attempt(sign_record, token)
+    normal = (record or {}).get("normal") or {}
+
+    errors = [err for err in (user_err, tasks_err, exchange_err, sign_err) if err]
+    for err in errors:
+        if err.code == 401:
+            raise err
+
+    user = user or {}
+    tasks = tasks or {}
+    data = {
+        "ok": user_err is None,
         "bound": True,
         "uid": user.get("uid"),
         "nick_name": user.get("nick_name") or user.get("game_nick_name") or "",
@@ -482,15 +511,18 @@ def snapshot(token: str) -> dict:
         "level": user.get("level"),
         "game_uid": user.get("game_uid"),
         "game_commander_level": user.get("game_commander_level"),
-        "signed_in": sign_status(token),
+        "signed_in": bool(normal.get("today_signed")),
         "token_exp": _fmt_ts(jwt_exp(token)),
         "token_exp_ts": jwt_exp(token),
         "tasks": {
             "daily": tasks.get("daily_task") or [],
             "more": tasks.get("more_task") or [],
         },
-        "exchange": exchange_items,
+        "exchange": exchange_items or [],
     }
+    if errors:
+        data["error"] = "；".join(err.message for err in errors[:2])
+    return data
 
 
 def _safe_snapshot(token: str) -> dict:
@@ -502,6 +534,50 @@ def _safe_snapshot(token: str) -> dict:
 
 
 _running_lock = threading.Lock()
+
+
+def _signed_days(record: dict) -> set[int]:
+    normal = (record or {}).get("normal") or {}
+    return {
+        int(item.get("day") or 0)
+        for item in (normal.get("days") or [])
+        if item.get("is_signed") or item.get("is_repair")
+    }
+
+
+def _new_sign_reward(before: dict, after: dict) -> dict:
+    """这次签到真正发的是什么：对比前后日历，哪一天从「未签」变成「已签」。
+
+    不能用 next_sign_reward：它按「累计签到数 + 1」给，漏签的日子会对不上；
+    服务端实际是按当月日历的「今天」那一格发奖（2026-12-02 实测：12 月 2 日
+    领到的是第 2 格的解析图纸 ×2000，而 next_sign_reward 报的是第 1 格战场报告）。
+    """
+    new_days = _signed_days(after) - _signed_days(before)
+    for item in ((after.get("normal") or {}).get("days") or []):
+        if int(item.get("day") or 0) in new_days:
+            return item
+    return {}
+
+
+def _sign_step(before: dict, after: dict) -> dict:
+    """签到成功后的步骤文案。
+
+    服务端不回奖励字段（官方前端也是签完重拉记录），所以奖励靠日历前后对比、
+    积分用 sign_record 前后的 score 差值，都不依赖响应内容。
+    """
+    normal = after.get("normal") or {}
+    if not normal.get("today_signed"):
+        return {"name": "签到", "status": "error", "message": "签到接口返回成功，但签到记录未同步，请稍后刷新状态"}
+
+    parts: list[str] = []
+    reward = _new_sign_reward(before, after)
+    item = str(reward.get("item_name") or "")
+    if item:
+        parts.append(f"{item} ×{int(reward.get('item_count') or 0)}")
+    gained = int(after.get("score") or 0) - int(before.get("score") or 0)
+    if gained > 0:
+        parts.append(f"+{gained} 积分")
+    return {"name": "签到", "status": "ok", "message": "签到成功" + ("：" + "、".join(parts) if parts else "")}
 
 
 def one_click() -> dict:
@@ -527,20 +603,15 @@ def _one_click_locked() -> dict:
     if not token:
         raise CommunityError("社区未绑定：请先更新一次游戏记录以获取凭证")
 
-    # 1) 签到
+    # 1) 签到：状态看 sign_in_record.today_signed、动作走 common_sign_in（2026-12-02 服务端迁移）
     try:
-        if sign_status(token):
+        before = sign_record(token)
+        normal = before.get("normal") or {}
+        if normal.get("today_signed"):
             steps.append({"name": "签到", "status": "skip", "message": "今天已经签过了"})
         else:
-            data = sign_in(token)
-            steps.append(
-                {
-                    "name": "签到",
-                    "status": "ok",
-                    "message": f"+{data.get('get_score', 0)} 积分、+{data.get('get_exp', 0)} 经验"
-                    + (f"，{data.get('get_item_name')} ×{data.get('get_item_count')}" if data.get("get_item_name") else ""),
-                }
-            )
+            sign_in(token)
+            steps.append(_sign_step(before, sign_record(token)))
     except CommunityError as exc:
         if exc.code == CODE_SIGNED_TODAY:
             steps.append({"name": "签到", "status": "skip", "message": "今天已经签过了"})

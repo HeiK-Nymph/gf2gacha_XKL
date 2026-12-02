@@ -109,9 +109,9 @@
 
 ```powershell
 # PC 版
-python tools\make_release.py --version 1.1.10 --notes "这次改了什么"
+python tools\make_release.py --version 1.1.11 --notes "这次改了什么"
 # 安卓版（先改 XKL_android/app/build.gradle.kts 的 versionCode/versionName 并 assembleRelease）
-python tools\make_release.py --android --version 0.1.9 --notes "这次改了什么"
+python tools\make_release.py --android --version 0.1.12 --notes "这次改了什么"
 ```
 
 **上传顺序：先传包（zip / apk），最后传 json** —— 反了会让用户读到新版本号却下不到包。

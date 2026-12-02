@@ -32,8 +32,10 @@ GET https://gf2-bbs.exiliumgf.com/loading?token=<urlencode(游戏 access_token)>
 
 | 方法 | 路径 | 请求体 | 关键响应 |
 | --- | --- | --- | --- |
-| GET | `/community/task/get_current_sign_in_status` | – | `data.has_sign_in` |
-| POST | `/community/task/sign_in` | `{}` | `get_exp`、`get_score`、`get_item_count`、`get_item_name`、`get_item_url`；重复签到 `Code=30010`「当日已签到」 |
+| POST | `/community/task/sign_in_record` | `{}` | **2026-12-02 起取代 `get_current_sign_in_status`**：`data.normal.today_signed` 是当日判据，另有 `normal.signed_count/total_days/next_sign_reward/days[]`（月度日历）、`data.score`、`data.now_time` |
+| POST | `/community/task/common_sign_in` | `{}` | **2026-12-02 起取代 `sign_in`**：成功回整份签到记录 + `normal_success: true`；重复签到 `Code=30010`；**不返回奖励字段**，奖励看记录日历 |
+| POST | `/community/task/sign_in_repair` | `{}` | 补签（每月 3 次），本工具未接入 |
+| POST | `/community/task/sign_in_history` | `{}` | 历史签到记录（分页），本工具未接入 |
 | GET | `/community/item/exchange_list` | – | `data.list[]`：`exchange_id`、`item_name`、`item_count`、`use_score`、`exchange_count`、`max_exchange_count`、`cycle`(day/month)、`start_time`、`end_time` |
 | POST | `/community/item/exchange` | `{"exchange_id": N}` | 成功 `data={}`；失败 `Code=30011`「兑换失败」 |
 | POST | `/community/member/info` | `{}` | `data.user.score`（积分）、`exp`、`level`、`game_uid`、`nick_name` |
@@ -41,7 +43,9 @@ GET https://gf2-bbs.exiliumgf.com/loading?token=<urlencode(游戏 access_token)>
 
 统一信封：`{"Code": 0, "Message": "OK", "data": ...}`，`Code != 0` 时 `Message` 是中文原因。
 
-## 4. 实测流程（2026-10-28 22:27）
+## 4. 实测流程（2026-10-28 22:27，旧契约留存）
+
+> 下面是旧接口（`get_current_sign_in_status` / `sign_in`）的实测记录，**2026-12-02 起这两个接口已 404**，签到改为 `sign_in_record` + `common_sign_in`，见 §7。
 
 1. `get_current_sign_in_status` → `has_sign_in: false`
 2. `sign_in` → `+40 积分`、`+55 exp`、`情报拼图 ×10`
@@ -51,7 +55,7 @@ GET https://gf2-bbs.exiliumgf.com/loading?token=<urlencode(游戏 access_token)>
 6. `exchange {exchange_id: 2}`（30 分）→ 成功，`score: 480`
 7. 重复签到探针 → `Code: 30010`；非法 `exchange_id: 9999` → `Code: 30011`
 
-积分来源：签到 40/天；兑换消耗 30~100/次。
+积分来源：签到 40/天（新签到规则同样是 +40 积分 + 当月日历格子里的一份道具）；兑换消耗 30~100/次。
 
 ## 5. 当前兑换项（2026-10-28）
 
@@ -89,7 +93,7 @@ GET /community/topic/share/{tid}?id={tid}    # 分享（1 次）
 
 - 帖子详情返回 `is_like` / `is_favor` / `is_follow`，点赞前必须先判 `is_like == false`，否则会点成**取消点赞**。
 - 实测收益：三个日常任务做完 `score 480 → 600`（+120 = 40×3）、`exp 13850 → 13930`（+80 = 15×3 + 10×3 + 5）。
-- 月度签到日历另有接口 `GET /community/task/get_month_sign_in_status`（`end_date` + 奖励列表），本次未使用。
+- 月度签到日历 = `POST /community/task/sign_in_record`（旧的 `GET /community/task/get_month_sign_in_status` 已 404）。
 
 ### 5.2 每日任务的防错与复核（实现层）
 
@@ -113,7 +117,7 @@ GET /community/topic/share/{tid}?id={tid}    # 分享（1 次）
 
 | 情况 | 行为 |
 | --- | --- |
-| 今天已签到 | `get_current_sign_in_status` 先判；接口回 `30010` 也当「已签到」，步骤标 `skip`，不报错 |
+| 今天已签到 | `sign_in_record.normal.today_signed` 先判；接口回 `30010` 也当「已签到」，步骤标 `skip`，不报错 |
 | 反复点一键 | 签到/任务幂等；兑换按 `exchange_count / max_exchange_count` 预判，兑换次数用完直接跳过；同一天第二次点只会得到「都做完了」 |
 | 连点并发 | `threading.Lock` 非阻塞获取，正在跑时立刻返回「上一次一键完成还在执行」，不会并发扣积分 |
 | 积分不够全部兑换 | **不中断计划**：按 基原信息核 → 情报拼图×2 → 萨狄斯金 → 战场报告 → 解析图纸 顺序换到换不动为止，提示「已兑换 N 项…；积分不足，还有 M 项没换」 |
@@ -130,9 +134,34 @@ GET /community/topic/share/{tid}?id={tid}    # 分享（1 次）
 - 已知限制：游戏 access_token 是单会话的。旧票换票时 `game_skip` 会回 `token error`，已翻译成「游戏凭证已失效：请回主界面点『刷新』重新登录，再回来绑定社区」。
 - 底部安全区：`ui/InsetSupport.kt` 的 `View.applyBottomSafeInset()` 给主界面（`main_root`）、登录页（`login_root`）、社区页底部按钮区（`community_bottom`）统一加 `max(系统导航栏 inset, 16dp)` 的底部留白。实测这台模拟器隐藏了导航栏（InsetsState 里只有 STATUS_BAR，没有 NAVIGATION_BAR 源），不补这一层的话底部固定按钮会贴在屏幕上滑手势区。
 
-## 7. 未验证与风险
+## 7. 2026-12-02 签到接口迁移（404 事故）
+
+**现象**：PC 与安卓的社区页「刷新状态」直接报「社区接口返回异常（HTTP 404）」，积分 / 任务 / 兑换清单全都不显示；但一键里的兑换仍然正常（兑换走的是 `exchange_list` / `exchange`，没动）。
+
+**根因**：服务端把签到相关接口整体换了一代，旧接口从路由里摘掉，返回的是网关的纯文本 `404 page not found`（不是业务 JSON），所以被当成「接口返回异常」：
+
+| 旧接口（已 404） | 新接口 |
+| --- | --- |
+| `GET /community/task/get_current_sign_in_status` | `POST /community/task/sign_in_record`，看 `normal.today_signed` |
+| `POST /community/task/sign_in` | `POST /community/task/common_sign_in` |
+| `GET /community/task/get_month_sign_in_status` | 同 `sign_in_record` |
+
+**新契约实测（2026-12-02 17:20，国服 uid 304467）**：
+
+1. `sign_in_record` → `normal.today_signed: false`、`signed_count: 0`、`total_days: 31`、`score: 530`
+2. `common_sign_in` → `data.normal_success: true`，直接回整份签到记录：`today_signed: true`、`signed_count: 1`、**日历第 2 格**变 `is_signed: true`
+3. `sign_in_record` → `today_signed: true`、`score: 570`（签到 +40 积分；道具按当月日历当天那格发，这次是「解析图纸 ×2000」）
+
+**实现要点（两端一致）**：
+
+- 状态只认 `sign_in_record.normal.today_signed`；签到动作打 `common_sign_in`；`30010` 仍当「今日已签到」标 `skip`。
+- **`common_sign_in` 不返回奖励字段**（官方前端也是签完重拉记录），所以签到成功文案 = 签到前后 `sign_in_record` 的日历 diff（哪一天从「未签」变「已签」就是这次拿到的道具）+ `score` 差值。
+- 不要用 `normal.next_sign_reward` 当「今天会拿到的奖励」：它按「累计签到数 + 1」给，漏签时对不上（12-02 实测它报的是第 1 格战场报告，实际发的是第 2 格解析图纸）。
+- PC 的 `snapshot()` 改成**分区容错**：某个接口挂了只让那块留空并写进 `error` 字段，不再让整页 404；只有 401（令牌失效）继续上抛，触发「重新绑定」提示。
+
+## 8. 未验证与风险
 
 - 服务端是否校验 `Origin`/`Referer` 未单独验证（抓包里都带了；CORS 全开通常不校验）。
 - `30011` 不区分「积分不足 / 次数用尽 / 商品下架」，实现时必须在本地预判并给出准确提示。
 - 社区 JWT 过期后的续期完全依赖游戏 access_token；只在游戏内登录、没跑过抓包的用户拿不到 access_token。
-- 同一账号重复调用 `sign_in` 是安全的（`30010`）；兑换必须先查列表，避免重复消耗积分。
+- 同一账号重复调用 `common_sign_in` 是安全的（`30010`）；兑换必须先查列表，避免重复消耗积分。

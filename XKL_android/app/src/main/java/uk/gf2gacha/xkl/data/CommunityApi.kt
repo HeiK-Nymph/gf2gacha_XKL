@@ -100,8 +100,10 @@ object CommunityApi {
     fun snapshot(token: CommunityToken): CommunitySnapshot {
         val userObj = call("POST", "/community/member/info", token = token.token, body = JSONObject())
             .optJSONObject("user") ?: JSONObject()
-        val signedIn = call("GET", "/community/task/get_current_sign_in_status", token = token.token)
-            .optBoolean("has_sign_in", false)
+        // 2026-12-02 起服务端用 sign_in_record.normal.today_signed 取代旧的
+        // get_current_sign_in_status（旧接口已 404）
+        val signedIn = signRecord(token)
+            .optJSONObject("normal")?.optBoolean("today_signed", false) == true
         return CommunitySnapshot(
             user = CommunityUser(
                 uid = userObj.optLong("uid", token.uid),
@@ -150,6 +152,53 @@ object CommunityApi {
         }
     }
 
+    /** 月度签到记录：normal.today_signed 是当日签到判据，normal.next_sign_reward 是下一次奖励 */
+    fun signRecord(token: CommunityToken): JSONObject =
+        call("POST", "/community/task/sign_in_record", token = token.token, body = JSONObject())
+
+    /**
+     * 签到成功后的步骤文案：服务端不回奖励字段（官方前端也是签完重拉记录），
+     * 奖励靠签到前后日历对比（哪一天变成已签），积分用 sign_record 的 score 差值。
+     * 注意 next_sign_reward 不能直接用：它按「累计签到数+1」给，漏签的日子对不上。
+     */
+    private fun signStep(before: JSONObject, after: JSONObject): CommunityStep {
+        val normal = after.optJSONObject("normal") ?: JSONObject()
+        if (!normal.optBoolean("today_signed", false)) {
+            return CommunityStep("签到", "error", "签到接口返回成功，但签到记录未同步，请稍后刷新状态")
+        }
+        val reward = newSignReward(before, after)
+        val parts = mutableListOf<String>()
+        val item = reward?.optString("item_name").orEmpty()
+        if (item.isNotEmpty()) parts += "$item ×${reward?.optInt("item_count", 0) ?: 0}"
+        val gained = after.optInt("score", 0) - before.optInt("score", 0)
+        if (gained > 0) parts += "+$gained 积分"
+        return CommunityStep("签到", "ok", "签到成功" + if (parts.isEmpty()) "" else "：" + parts.joinToString("、"))
+    }
+
+    private fun signedDays(record: JSONObject?): Set<Int> {
+        val days = record?.optJSONObject("normal")?.optJSONArray("days") ?: return emptySet()
+        val out = mutableSetOf<Int>()
+        for (i in 0 until days.length()) {
+            val day = days.optJSONObject(i) ?: continue
+            if (day.optBoolean("is_signed", false) || day.optBoolean("is_repair", false)) {
+                out += day.optInt("day", 0)
+            }
+        }
+        return out
+    }
+
+    /** 这次签到真正拿到的那一格奖励：前后日历里从「未签」变成「已签」的日期 */
+    private fun newSignReward(before: JSONObject, after: JSONObject): JSONObject? {
+        val newDays = signedDays(after) - signedDays(before)
+        if (newDays.isEmpty()) return null
+        val days = after.optJSONObject("normal")?.optJSONArray("days") ?: return null
+        for (i in 0 until days.length()) {
+            val day = days.optJSONObject(i) ?: continue
+            if (day.optInt("day", 0) in newDays) return day
+        }
+        return null
+    }
+
     /**
      * 一键流程：签到 → 每日任务 → 兑换。
      * 每一步失败都记录，不中断后面的步骤（与 PC 端一致）。
@@ -158,19 +207,14 @@ object CommunityApi {
         val steps = mutableListOf<CommunityStep>()
 
         steps += try {
-            if (call("GET", "/community/task/get_current_sign_in_status", token = token.token)
-                    .optBoolean("has_sign_in", false)
-            ) {
+            val before = signRecord(token)
+            val normal = before.optJSONObject("normal") ?: JSONObject()
+            if (normal.optBoolean("today_signed", false)) {
                 CommunityStep("签到", "skip", "今天已经签过了")
             } else {
-                val data = call("POST", "/community/task/sign_in", token = token.token, body = JSONObject())
-                val item = data.optString("get_item_name")
-                val extra = if (item.isNotEmpty()) "，$item ×${data.optInt("get_item_count")}" else ""
-                CommunityStep(
-                    "签到",
-                    "ok",
-                    "+${data.optInt("get_score")} 积分、+${data.optInt("get_exp")} 经验$extra"
-                )
+                // 服务端把签到动作改名成 common_sign_in，旧的 /community/task/sign_in 已 404
+                call("POST", "/community/task/common_sign_in", token = token.token, body = JSONObject())
+                signStep(before, signRecord(token))
             }
         } catch (e: CommunityException) {
             if (e.code == 30010) CommunityStep("签到", "skip", "今天已经签过了")

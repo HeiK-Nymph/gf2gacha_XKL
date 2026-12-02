@@ -405,6 +405,7 @@
                 <p v-else class="tool-desc">
                   {{ community?.message || '尚未绑定：先在游戏里打开「招募 · 访问详情」并点一次「更新记录」，再点「绑定社区」。' }}
                 </p>
+                <p v-if="community?.error" class="tool-desc community-error">状态未完整获取：{{ community.error }}</p>
                 <div class="tool-actions">
                   <template v-if="community?.bound">
                     <AppButton size="sm" variant="ghost" :loading="communityLoading" @click="refreshCommunity(true)">
@@ -2306,6 +2307,7 @@
     line-height: 1.75;
   }
   .tool-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+  .community-error { color: var(--bad); }
 
   .status-rows { display: flex; flex-direction: column; gap: 8px; }
   .status-row {
