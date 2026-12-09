@@ -24,6 +24,7 @@ import webbrowser
 import threading
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -33,6 +34,7 @@ from pathlib import Path
 import requests
 
 from backend.announcement import AnnouncementService
+from backend import record_exchange
 
 # 添加backend路径
 sys.path.insert(0, str(Path(__file__).parent / "backend"))
@@ -83,6 +85,43 @@ def _write_update_state(**fields) -> dict:
     except Exception as e:
         print(f"[WARNING] 写更新状态失败: {e}")
     return state
+
+
+# 记录文件名只允许这些字符：uid 是纯数字，B 服钥匙可能带 "bili:" 之类前缀；
+# 顺手挡掉 "../" 这类路径穿越（record_id 是界面传来的字符串）。
+_RECORD_ID_PATTERN = re.compile(r"^[0-9A-Za-z_:\-]{1,64}$")
+
+
+def _atomic_write_json(path: Path, data) -> None:
+    """先写 .tmp 再 os.replace：中途崩溃/断电不会把原文件截成半截 JSON"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except OSError:
+                # 某些文件系统/杀软驱动不支持 fsync，别因为刷盘失败就放弃保存
+                pass
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _backup_record_file(path: Path) -> None:
+    """合并前的滚动备份：只留一份 .bak，合并逻辑出错时还能捞回上一版"""
+    if not path.is_file():
+        return
+    try:
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
+    except OSError as exc:
+        print(f"[WARNING] 抽卡记录备份失败: {exc}")
 
 
 def _version_tuple(text) -> tuple:
@@ -594,6 +633,12 @@ class GachaApp:
                     "status": "error",
                     "msg": "抽卡记录为空",
                 }
+            record_id = str(record_id or "").strip()
+            if not _RECORD_ID_PATTERN.match(record_id):
+                return {
+                    "status": "error",
+                    "msg": "记录名不合法（只允许数字/字母/下划线/冒号/中划线）",
+                }
             records_dir = Path(__file__).parent / "records"
             records_dir.mkdir(exist_ok=True)
             output_file = records_dir / f"{record_id}.json"
@@ -601,7 +646,12 @@ class GachaApp:
                 # 读取现有文件
                 with open(output_file, "r", encoding="utf-8") as f:
                     existing_data = json.load(f)
-                
+                if not isinstance(existing_data, dict):
+                    return {
+                        "status": "error",
+                        "msg": f"本地记录 {record_id}.json 结构异常，已保留原文件未覆盖",
+                    }
+
                 # 合并五个池子
                 merged_data = {
                     "permanent_pool": self._merge_pool_data(
@@ -626,19 +676,381 @@ class GachaApp:
                     )
                 }
                 gacha_data = merged_data
-            
-            with open(output_file, "w", encoding="utf-8") as f:
-                json.dump(gacha_data, f, ensure_ascii=False, indent=2)
+
+            # 先滚动备份上一版，再原子替换：合并/写盘中途出错都不会毁掉原记录
+            _backup_record_file(output_file)
+            _atomic_write_json(output_file, gacha_data)
             return {
                 "status": "success",
                 "msg": "保存抽卡记录成功",
             }
         except Exception as e:
+            print(f"[ERROR] 保存抽卡记录失败: {e}")
             return {
                 "status": "error",
-                "msg": "保存抽卡记录失败",
+                "msg": f"保存抽卡记录失败: {e}",
             }
-    
+
+    # ------------------------------------------------------------------
+    # 记录互导：RawJson / MccExcel / EreJson / EreExcel
+    # ------------------------------------------------------------------
+    def _pick_open_file(self, file_types):
+        """原生文件选择框；返回 (path, error)，用户取消时 path 为 None"""
+        try:
+            if not webview.windows:
+                return None, "窗口尚未就绪"
+            result = webview.windows[0].create_file_dialog(
+                getattr(webview, "OPEN_DIALOG", 10),
+                directory=str(Path.home()),
+                allow_multiple=False,
+                file_types=file_types,
+            )
+        except Exception as e:
+            print(f"[ERROR] 打开文件选择框失败: {e}")
+            return None, f"打开文件选择框失败: {e}"
+        if not result:
+            return None, None
+        return str(result[0]), None
+
+    def _pick_directory(self):
+        """原生目录选择框；返回 (dir, error)，用户取消时 dir 为 None"""
+        try:
+            if not webview.windows:
+                return None, "窗口尚未就绪"
+            result = webview.windows[0].create_file_dialog(
+                getattr(webview, "FOLDER_DIALOG", 30),
+                directory=str(Path.home()),
+                allow_multiple=False,
+            )
+        except Exception as e:
+            print(f"[ERROR] 打开目录选择框失败: {e}")
+            return None, f"打开目录选择框失败: {e}"
+        if not result:
+            return None, None
+        return str(result[0]), None
+
+    def _record_file(self, record_id):
+        return Path(__file__).parent / "records" / f"{record_id}.json"
+
+    def _count_pool_records(self, record_id):
+        keys = record_exchange.XKL_POOL_KEYS
+        path = self._record_file(record_id)
+        if not path.is_file():
+            return {pool: 0 for pool in keys}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {pool: 0 for pool in keys}
+        flat = record_exchange.flatten_newest(data)
+        return {pool: len(records) for pool, records in flat.items()}
+
+    def delete_record(self, record_id):
+        """删除某个 UID 的本地记录（含 .bak / .tmp 残留），不可恢复"""
+        record_id = str(record_id or "").strip()
+        if not _RECORD_ID_PATTERN.match(record_id):
+            return {"status": "error", "message": "记录名不合法，无法删除"}
+        base = self._record_file(record_id)
+        targets = [base, base.with_name(base.name + ".bak"), base.with_name(base.name + ".tmp")]
+        removed = []
+        for path in targets:
+            if not path.is_file():
+                continue
+            try:
+                path.unlink()
+                removed.append(path.name)
+            except OSError as e:
+                return {"status": "error", "message": f"删除 {path.name} 失败：{e}"}
+        if not removed:
+            return {"status": "error", "message": f"本地没有 UID {record_id} 的记录"}
+        message = f"已删除 UID {record_id} 的记录（{len(removed)} 个文件）"
+        print(f"[INFO] {message}")
+        return {"status": "success", "message": message, "uid": record_id, "removed": removed}
+
+    def _merge_exchange(self, record_id, label, pools):
+        """把「旧→新」的逐池记录合并进本地文件；返回给前端的结构化结果"""
+        record_id = str(record_id or "").strip()
+        if not _RECORD_ID_PATTERN.match(record_id):
+            return {"status": "error", "message": "请先选择一条抽卡记录再导入"}
+
+        supported, skipped = record_exchange.split_pools(pools)
+        if not any(supported.values()):
+            detail = f"（只有 {record_exchange.skipped_text(skipped)}）" if skipped else ""
+            return {"status": "error", "message": f"{label} 里没有可导入的记录{detail}"}
+
+        before = self._count_pool_records(record_id)
+        result = self.export_record(record_id, record_exchange.chrono_to_gacha(supported))
+        if result.get("status") != "success":
+            return {"status": "error", "message": result.get("msg") or f"{label} 导入失败"}
+
+        after = self._count_pool_records(record_id)
+        added = {pool: after[pool] - before.get(pool, 0) for pool in after}
+        added_total = sum(value for value in added.values() if value > 0)
+        detail_parts = [
+            f"{record_exchange.XKL_POOL_NAMES[pool]} +{value}"
+            for pool, value in added.items()
+            if value > 0
+        ]
+        message = f"{label} 已导入到 UID {record_id}：新增 {added_total} 条"
+        if detail_parts:
+            message += f"（{'、'.join(detail_parts)}）"
+        if skipped:
+            message += f"；已跳过 {record_exchange.skipped_text(skipped)}"
+        backup = self._record_file(record_id).with_name(f"{record_id}.json.bak")
+        if backup.is_file():
+            message += f"；原记录已备份为 {backup.name}"
+        print(f"[INFO] {message}")
+        return {"status": "success", "message": message, "uid": record_id, "added": added}
+
+    # ---- 两步导入：先读文件拿 uid，缺 uid 时由界面问用户，再合并 ----
+
+    _EXCHANGE_SPECS = {
+        "raw_json": ("RawJson", ("RawJson (*.json)", "所有文件 (*.*)")),
+        "mcc_excel": ("MccExcel", ("MccExcel (*.xlsx)", "所有文件 (*.*)")),
+        "ere_json": ("EreJson", ("EreJson (*.json)", "所有文件 (*.*)")),
+        "ere_excel": ("EreExcel", ("EreExcel (*.xlsx)", "所有文件 (*.*)")),
+    }
+
+    def _load_exchange_pools(self, kind, path, is_reverse=False):
+        if kind == "raw_json":
+            pools = record_exchange.read_raw_json(path)
+            if is_reverse:
+                pools = record_exchange.reverse_pools(pools)
+        elif kind == "mcc_excel":
+            pools = record_exchange.read_mcc_excel(path)
+        elif kind == "ere_json":
+            pools = record_exchange.read_ere_json(path)
+        elif kind == "ere_excel":
+            character, weapon = record_exchange.load_name_maps()
+            pools = record_exchange.read_ere_excel(path, character, weapon)
+        else:
+            raise record_exchange.ExchangeError(f"未知的导入类型：{kind}")
+        return pools
+
+    def exchange_preview(self, kind, is_reverse=False):
+        """第一步：选文件并解析，返回里面有没有 uid、各池条数；不落盘"""
+        kind = str(kind or "").strip()
+        spec = self._EXCHANGE_SPECS.get(kind)
+        if spec is None:
+            return {"status": "error", "message": f"未知的导入类型：{kind}"}
+        label, file_types = spec
+
+        path, error = self._pick_open_file(file_types)
+        if error:
+            return {"status": "error", "message": error}
+        if path is None:
+            return {"status": "cancelled", "message": "已取消导入"}
+        try:
+            pools = self._load_exchange_pools(kind, path, is_reverse)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"{label} 读取失败：{e}"}
+        except Exception as e:
+            print(f"[ERROR] {label} 读取失败: {e}")
+            return {"status": "error", "message": f"{label} 读取失败：{e}"}
+
+        supported, skipped = record_exchange.split_pools(pools)
+        if not any(supported.values()):
+            detail = f"（只有 {record_exchange.skipped_text(skipped)}）" if skipped else ""
+            return {"status": "error", "message": f"{label} 里没有可导入的记录{detail}"}
+
+        uid = None
+        if kind == "ere_json":
+            uid = record_exchange.read_ere_json_account(path)
+        total = sum(len(records) for records in supported.values())
+        return {
+            "status": "success",
+            "message": f"{label} 读取成功，共 {total} 条",
+            "file": path,
+            "kind": kind,
+            "uid": uid,
+            "total": total,
+            "counts": {
+                record_exchange.XKL_POOL_NAMES[pool]: len(records)
+                for pool, records in supported.items()
+                if records
+            },
+            "skipped": record_exchange.skipped_text(skipped) if skipped else "",
+            "hint": self._order_hint(pools, label) if not (kind == "raw_json" and is_reverse) else "",
+            "label": label,
+        }
+
+    def exchange_import(self, kind, file_path, target_uid, is_reverse=False):
+        """第二步：把刚才的文件合并进指定 uid（本地没有这个 uid 时直接新建记录）"""
+        kind = str(kind or "").strip()
+        spec = self._EXCHANGE_SPECS.get(kind)
+        if spec is None:
+            return {"status": "error", "message": f"未知的导入类型：{kind}"}
+        label = spec[0]
+
+        target_uid = str(target_uid or "").strip()
+        if not _RECORD_ID_PATTERN.match(target_uid):
+            return {"status": "error", "message": "目标 UID 不合法（只允许数字/字母/下划线/冒号/中划线）"}
+
+        path = str(file_path or "").strip()
+        if not path or not Path(path).is_file():
+            return {"status": "error", "message": "导入文件不存在了，请重新选择"}
+        try:
+            pools = self._load_exchange_pools(kind, path, is_reverse)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"{label} 读取失败：{e}"}
+        except Exception as e:
+            print(f"[ERROR] {label} 读取失败: {e}")
+            return {"status": "error", "message": f"{label} 读取失败：{e}"}
+        return self._merge_exchange(target_uid, label, pools)
+
+
+    def _order_hint(self, pools, label):
+        """时间顺序提示：文件不是「旧→新」时提醒用户换另一个导入项"""
+        bad = record_exchange.order_warnings(pools)
+        if not bad:
+            return ""
+        names = "、".join(record_exchange.XKL_POOL_NAMES.get(pool, f"池 {pool}") for pool in bad)
+        return f"（注意：{names} 的时间顺序看起来是倒序，若统计不对请改用「导入RawJson(时间倒序)」）"
+
+    def import_raw_json(self, record_id, is_reverse=False):
+        """导入 RawJson（官方原始 map），与本地记录合并"""
+        path, error = self._pick_open_file(("RawJson (*.json)", "所有文件 (*.*)"))
+        if error:
+            return {"status": "error", "message": error}
+        if path is None:
+            return {"status": "cancelled", "message": "已取消导入"}
+        try:
+            pools = record_exchange.read_raw_json(path)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"RawJson 读取失败：{e}"}
+        except Exception as e:
+            return {"status": "error", "message": f"RawJson 读取失败：{e}"}
+
+        if is_reverse:
+            pools = record_exchange.reverse_pools(pools)
+        hint = "" if is_reverse else self._order_hint(pools, "RawJson")
+        result = self._merge_exchange(record_id, "RawJson", pools)
+        if result.get("status") == "success" and hint:
+            result["message"] += hint
+        return result
+
+    def export_raw_json(self, record_id):
+        """导出为 RawJson（官方原始 map，时间「旧→新」）"""
+        record_id = str(record_id or "").strip()
+        if not _RECORD_ID_PATTERN.match(record_id):
+            return {"status": "error", "message": "请先选择一条抽卡记录再导出"}
+        path = self._record_file(record_id)
+        if not path.is_file():
+            return {"status": "error", "message": "本地还没有这条记录，请先点「更新记录」"}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return {"status": "error", "message": f"读取本地记录失败：{e}"}
+
+        directory, error = self._pick_directory()
+        if error:
+            return {"status": "error", "message": error}
+        if directory is None:
+            return {"status": "cancelled", "message": "已取消导出"}
+        try:
+            target = Path(directory) / record_exchange.export_file_name("raw", record_id)
+            count = record_exchange.write_raw_json(target, record_exchange.gacha_to_chrono(data))
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"RawJson 导出失败：{e}"}
+        except Exception as e:
+            print(f"[ERROR] RawJson 导出失败: {e}")
+            return {"status": "error", "message": f"RawJson 导出失败：{e}"}
+        message = f"RawJson 已导出 {count} 条：{target.name}"
+        print(f"[INFO] {message}")
+        return {"status": "success", "message": message, "path": str(target)}
+
+    def import_mcc_excel(self, record_id):
+        """导入 MccExcel，与本地记录合并"""
+        path, error = self._pick_open_file(("MccExcel (*.xlsx)", "所有文件 (*.*)"))
+        if error:
+            return {"status": "error", "message": error}
+        if path is None:
+            return {"status": "cancelled", "message": "已取消导入"}
+        try:
+            pools = record_exchange.read_mcc_excel(path)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"MccExcel 读取失败：{e}"}
+        except Exception as e:
+            return {"status": "error", "message": f"MccExcel 读取失败：{e}"}
+        hint = self._order_hint(pools, "MccExcel")
+        result = self._merge_exchange(record_id, "MccExcel", pools)
+        if result.get("status") == "success" and hint:
+            result["message"] += hint
+        return result
+
+    def export_mcc_excel(self, record_id):
+        """导出为 MccExcel（每池一张 sheet，时间「旧→新」）"""
+        record_id = str(record_id or "").strip()
+        if not _RECORD_ID_PATTERN.match(record_id):
+            return {"status": "error", "message": "请先选择一条抽卡记录再导出"}
+        path = self._record_file(record_id)
+        if not path.is_file():
+            return {"status": "error", "message": "本地还没有这条记录，请先点「更新记录」"}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return {"status": "error", "message": f"读取本地记录失败：{e}"}
+
+        directory, error = self._pick_directory()
+        if error:
+            return {"status": "error", "message": error}
+        if directory is None:
+            return {"status": "cancelled", "message": "已取消导出"}
+        try:
+            target = Path(directory) / record_exchange.export_file_name("excel", record_id)
+            names = record_exchange.load_item_names()
+            count = record_exchange.write_mcc_excel(
+                target,
+                record_exchange.gacha_to_chrono(data),
+                name_of=lambda item_id: names.get(item_id, ""),
+            )
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"MccExcel 导出失败：{e}"}
+        except Exception as e:
+            print(f"[ERROR] MccExcel 导出失败: {e}")
+            return {"status": "error", "message": f"MccExcel 导出失败：{e}"}
+        message = f"MccExcel 已导出 {count} 条：{target.name}"
+        print(f"[INFO] {message}")
+        return {"status": "success", "message": message, "path": str(target)}
+
+    def import_ere_json(self, record_id):
+        """导入 EreJson，与本地记录合并"""
+        path, error = self._pick_open_file(("EreJson (*.json)", "所有文件 (*.*)"))
+        if error:
+            return {"status": "error", "message": error}
+        if path is None:
+            return {"status": "cancelled", "message": "已取消导入"}
+        try:
+            pools = record_exchange.read_ere_json(path)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"EreJson 读取失败：{e}"}
+        except Exception as e:
+            return {"status": "error", "message": f"EreJson 读取失败：{e}"}
+        hint = self._order_hint(pools, "EreJson")
+        result = self._merge_exchange(record_id, "EreJson", pools)
+        if result.get("status") == "success" and hint:
+            result["message"] += hint
+        return result
+
+    def import_ere_excel(self, record_id):
+        """导入 EreExcel（按「类别+名称」反查道具 Id），与本地记录合并"""
+        path, error = self._pick_open_file(("EreExcel (*.xlsx)", "所有文件 (*.*)"))
+        if error:
+            return {"status": "error", "message": error}
+        if path is None:
+            return {"status": "cancelled", "message": "已取消导入"}
+        try:
+            character, weapon = record_exchange.load_name_maps()
+            pools = record_exchange.read_ere_excel(path, character, weapon)
+        except record_exchange.ExchangeError as e:
+            return {"status": "error", "message": f"EreExcel 读取失败：{e}"}
+        except Exception as e:
+            return {"status": "error", "message": f"EreExcel 读取失败：{e}"}
+        hint = self._order_hint(pools, "EreExcel")
+        result = self._merge_exchange(record_id, "EreExcel", pools)
+        if result.get("status") == "success" and hint:
+            result["message"] += hint
+        return result
+
     def _generate_fake_id(self, records):
         """
         为每条抽卡记录生成唯一fakeId。
@@ -937,7 +1349,11 @@ class GachaApp:
         names = (
             'get_startup_ssr_data', 'get_ssr_data', 'load_ssr_data',
             'get_capture_status', 'get_record_list', 'get_version_info',
-            'get_gacha', 'export_record', 'import_record',
+            'get_gacha', 'export_record', 'import_record', 'delete_record',
+            'import_raw_json', 'export_raw_json',
+            'import_mcc_excel', 'export_mcc_excel',
+            'import_ere_json', 'import_ere_excel',
+            'exchange_preview', 'exchange_import',
             'install_cert', 'uninstall_cert', 'open_github', 'open_log_file',
             'prefetch_share_images', 'get_cached_images', 'copy_image_to_clipboard',
             'get_update_status', 'mark_update_ok', 'dismiss_update_status',

@@ -321,6 +321,55 @@
             </div>
           </div>
 
+          <!-- 记录互导 -->
+          <div class="tool-card">
+            <div class="tool-head">
+              <AppIcon name="grid" :size="16" class="tool-icon" />
+              <h3>记录导入 / 导出</h3>
+            </div>
+            <p class="tool-desc">
+              在本地记录与其它工具的记录文件之间互导。导入会与本地记录合并，写入前自动备份为
+              &lt;uid&gt;.json.bak；文件里没有账号信息时会先让你选/填 UID。RawJson 与 MccExcel
+              可按格式导出给别的工具用。
+            </p>
+            <div class="tool-actions">
+              <AppButton size="sm" variant="quiet" @click="importRawJson(false)">导入RawJson</AppButton>
+              <AppButton size="sm" variant="quiet" @click="importRawJson(true)">导入RawJson(时间倒序)</AppButton>
+              <AppButton size="sm" variant="quiet" @click="importMccExcel">导入MccExcel</AppButton>
+              <AppButton size="sm" variant="quiet" @click="importEreJson">导入EreJson</AppButton>
+              <AppButton size="sm" variant="quiet" @click="importEreExcel">导入EreExcel</AppButton>
+            </div>
+            <div class="tool-actions">
+              <AppButton size="sm" variant="ghost" @click="exportRawJson">导出RawJson</AppButton>
+              <AppButton size="sm" variant="ghost" @click="exportMccExcel">导出MccExcel</AppButton>
+            </div>
+          </div>
+
+          <!-- 账号管理 -->
+          <div class="tool-card">
+            <div class="tool-head">
+              <AppIcon name="grid" :size="16" class="tool-icon" />
+              <h3>账号管理</h3>
+            </div>
+            <p class="tool-desc">
+              本地抽卡记录按 UID 分文件保存（导入时手输的 UID 也会出现在这里）。删除会移除该 UID
+              的记录与备份文件，无法恢复。
+            </p>
+            <ul v-if="recordList.length" class="account-rows">
+              <li v-for="uid in recordList" :key="uid" class="account-row">
+                <span class="account-uid">{{ uid }}</span>
+                <span v-if="uid === selectedRecordId" class="account-badge">当前</span>
+                <AppButton
+                  size="sm"
+                  variant="danger"
+                  :loading="deletingUid === uid"
+                  @click="deleteAccount(uid)"
+                >删除</AppButton>
+              </li>
+            </ul>
+            <div v-else class="status-hint">还没有保存任何 UID</div>
+          </div>
+
           <!-- 抓包证书 -->
           <div class="tool-card">
             <div class="tool-head">
@@ -656,6 +705,12 @@
     </AppDialog>
 
     <AppLightbox v-model="lightboxVisible" v-model:index="lightboxIndex" :images="announcementImages" />
+    <ImportTargetDialog
+      v-model="importTargetVisible"
+      :uids="importTargetUids"
+      @confirm="onImportTargetPick"
+      @cancel="onImportTargetCancel"
+    />
     <AppToastHost />
     <AppConfirmHost />
   </div>
@@ -681,6 +736,7 @@
   import AppSelect from './ui/AppSelect.vue'
   import AppToastHost from './ui/AppToastHost.vue'
   import AppConfirmHost from './ui/AppConfirmHost.vue'
+  import ImportTargetDialog from './components/ImportTargetDialog.vue'
   import {toast} from './ui/toast'
   import {confirmDialog} from './ui/confirm'
 
@@ -1333,6 +1389,177 @@
     } catch (e) {
       console.error('[ERROR] 加载记录列表异常:', e)
       toast.error(`加载记录列表失败: ${e.message || e}`)
+    }
+  }
+
+  // ---------------- 记录互导：RawJson / MccExcel / EreJson / EreExcel ----------------
+  // 导入是两步走：先选文件解析（preview），文件里没有账号信息时弹框问用户要导入到哪个 UID，
+  // 再按这个 UID 合并（本地没有该账号会直接新建）。导出仍然要求先选中记录（只读那一份）。
+  const exchangeBusy = ref('')
+  const importTargetVisible = ref(false)
+  const importTargetUids = ref([])
+  let importTargetResolve = null
+
+  const askImportTarget = (uids) => new Promise((resolve) => {
+    importTargetResolve = resolve
+    importTargetUids.value = Array.isArray(uids) ? uids : []
+    importTargetVisible.value = true
+  })
+  const finishImportTarget = (uid) => {
+    importTargetVisible.value = false
+    const resolve = importTargetResolve
+    importTargetResolve = null
+    if (resolve) resolve(uid)
+  }
+  const onImportTargetPick = (uid) => finishImportTarget(uid)
+  const onImportTargetCancel = () => finishImportTarget(null)
+
+  const runImport = async (kind, label, reverse) => {
+    if (exchangeBusy.value) return
+    const api = window.pywebview?.api
+    if (!api || typeof api.exchange_preview !== 'function') {
+      toast.error('程序接口还没就绪，请稍后重试')
+      return
+    }
+    exchangeBusy.value = label
+    let closeLoading = toast.loading(`${label} 读取中...`)
+    try {
+      const preview = await api.exchange_preview(kind, !!reverse)
+      if (closeLoading) { closeLoading(); closeLoading = null }
+      if (!preview) {
+        toast.error(`${label} 没有返回结果，请重试`)
+        return
+      }
+      if (preview.status === 'cancelled') return
+      if (preview.status !== 'success') {
+        toast.error(preview.message || `${label} 读取失败`, 6000)
+        return
+      }
+
+      let target = preview.uid || ''
+      if (!target) {
+        target = await askImportTarget(recordList.value || [])
+        if (!target) return
+      }
+
+      closeLoading = toast.loading(`${label} 导入中...`)
+      const res = await api.exchange_import(kind, preview.file, target, !!reverse)
+      if (closeLoading) { closeLoading(); closeLoading = null }
+      if (!res) {
+        toast.error(`${label} 没有返回结果，请重试`)
+        return
+      }
+      if (res.status !== 'success') {
+        toast.error(res.message || `${label} 失败`, 6000)
+        return
+      }
+      let message = res.message || `${label} 完成`
+      if (preview.hint && !message.includes(preview.hint)) message += preview.hint
+      toast.success(message, 9000)
+      await loadRecordList()
+      selectedRecordId.value = res.uid
+      await importRecordInternal(res.uid)
+      // 导入是"想看这个号的数据"，直接切回总览，不把人留在工具页
+      view.value = 'overview'
+      homeMode.value = 'records'
+    } catch (e) {
+      console.error(`[ERROR] ${label} 失败:`, e)
+      toast.error(`${label} 失败: ${e.message || e}`)
+    } finally {
+      if (closeLoading) closeLoading()
+      exchangeBusy.value = ''
+    }
+  }
+
+  const runExport = async (label, apiName) => {
+    if (!selectedRecordId.value) {
+      toast.warning('先在顶部选择一条抽卡记录')
+      return
+    }
+    if (exchangeBusy.value) return
+    const api = window.pywebview?.api
+    if (!api || typeof api[apiName] !== 'function') {
+      toast.error('程序接口还没就绪，请稍后重试')
+      return
+    }
+    exchangeBusy.value = label
+    let closeLoading = toast.loading(`${label} 处理中...`)
+    try {
+      const res = await api[apiName](selectedRecordId.value)
+      if (closeLoading) { closeLoading(); closeLoading = null }
+      if (!res) {
+        toast.error(`${label} 没有返回结果，请重试`)
+        return
+      }
+      if (res.status === 'cancelled') return
+      if (res.status !== 'success') {
+        toast.error(res.message || `${label} 失败`, 6000)
+        return
+      }
+      toast.success(res.message || `${label} 完成`, 7000)
+    } catch (e) {
+      console.error(`[ERROR] ${label} 失败:`, e)
+      toast.error(`${label} 失败: ${e.message || e}`)
+    } finally {
+      if (closeLoading) closeLoading()
+      exchangeBusy.value = ''
+    }
+  }
+
+  const importRawJson = (reverse) => runImport(
+    'raw_json', reverse ? '导入RawJson(时间倒序)' : '导入RawJson', !!reverse
+  )
+  const importMccExcel = () => runImport('mcc_excel', '导入MccExcel', false)
+  const importEreJson = () => runImport('ere_json', '导入EreJson', false)
+  const importEreExcel = () => runImport('ere_excel', '导入EreExcel', false)
+  const exportRawJson = () => runExport('导出RawJson', 'export_raw_json')
+  const exportMccExcel = () => runExport('导出MccExcel', 'export_mcc_excel')
+
+  // ---------------- 账号管理：删除某个 UID 的记录 ----------------
+  const deletingUid = ref('')
+  const deleteAccount = async (uid) => {
+    if (deletingUid.value) return
+    const ok = await confirmDialog({
+      title: '删除账号记录',
+      message: `确定删除 UID ${uid} 的抽卡记录吗？\n该 UID 的记录与备份文件都会删除，无法恢复。`,
+      confirmText: '删除',
+      cancelText: '取消',
+      danger: true,
+    })
+    if (!ok) return
+    const api = window.pywebview?.api
+    if (!api || typeof api.delete_record !== 'function') {
+      toast.error('程序接口还没就绪，请稍后重试')
+      return
+    }
+    deletingUid.value = uid
+    try {
+      const res = await api.delete_record(uid)
+      if (!res || res.status !== 'success') {
+        toast.error(res?.message || '删除失败', 6000)
+        return
+      }
+      toast.success(res.message || '删除成功')
+      await loadRecordList()
+      if (selectedRecordId.value !== uid) return
+      const nextUid = recordList.value[0] || ''
+      selectedRecordId.value = nextUid
+      if (nextUid) {
+        await importRecordInternal(nextUid)
+      } else {
+        gachaRecordStore.gacha = {
+          permanent_pool: [],
+          character_pool: [],
+          weapon_pool: [],
+          custom_character_pool: [],
+          custom_weapon_pool: [],
+        }
+      }
+    } catch (e) {
+      console.error('[ERROR] 删除账号记录失败:', e)
+      toast.error(`删除失败: ${e.message || e}`)
+    } finally {
+      deletingUid.value = ''
     }
   }
 
@@ -2307,6 +2534,31 @@
     line-height: 1.75;
   }
   .tool-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+  .account-rows { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .account-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid #cdc6b8;
+    border-radius: var(--radius-control);
+    background: rgba(246, 243, 235, 0.55);
+  }
+  .account-uid {
+    font: 12px/1 var(--font-technical);
+    letter-spacing: 0.4px;
+    color: var(--ink-800);
+  }
+  .account-badge {
+    flex: none;
+    padding: 2px 6px;
+    border: 1px solid #b8b1a3;
+    border-radius: 3px;
+    color: #66645e;
+    font: 9px/1 var(--font-ui);
+    letter-spacing: 0.4px;
+  }
+  .account-row .app-btn { margin-left: auto; }
   .community-error { color: var(--bad); }
 
   .status-rows { display: flex; flex-direction: column; gap: 8px; }

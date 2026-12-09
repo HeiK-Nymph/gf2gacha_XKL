@@ -41,16 +41,30 @@ App **没有"必须先登录"这一步**：
 钥匙含账号访问凭证，请勿转发，复制后尽快使用。应用不把生成的钥匙写入文件或日志，
 Android 13+ 的剪贴板预览隐藏具体内容。
 
-### 多账号数据模型（`files/accounts.json`）
+### 多账号数据模型（`files/accounts.json` + `files/records.json`）
+
+凭证与记录分两个文件存（2026-12 起）：刷新记录只重写 `records.json`，不动凭证；
+两个文件都是「写 `.tmp` 再 rename」的原子替换，写入中崩溃不会留下半截 JSON。
+
+`files/accounts.json`（小、含敏感信息）：
 
 ```json
 { "current": "389****920",
   "accounts": [
-    { "uid": "...", "phone": "...", "email": "", "token": "...", "tokenSavedAt": 0,
-      "recordsUpdatedAt": 0,
-      "records": { "1": [ {"pool_id":1001,"item":1026,"time":1791900031,"item_num":1} ], "3": [...] } } ] }
+    { "uid": "...", "channel": 5, "phone": "...", "email": "",
+      "token": "...", "tokenSavedAt": 0 } ] }
 ```
 
+`files/records.json`（大、每次刷新重写，可单独备份而不泄漏 token）：
+
+```json
+{ "accounts": {
+    "389****920": { "updatedAt": 0,
+                    "records": { "1": [ {"pool_id":1001,"item":1026,"time":1791900031,"item_num":1} ], "3": [...] } } } }
+```
+
+- 旧版本把 `records` 直接塞在 `accounts.json` 的账号项里：读到旧结构会**自动迁移**成上面两个文件
+  （`BiliLoginChecks` 的真机用例覆盖了这条迁移路径）
 - `phone` 与 `email` 都可能是空串：邮箱登录的账号 `phone` 为空（登录响应不带 `phone_number`），
   手机号登录的账号 `email` 为空。旧版本写的文件没有 `email` 字段，读出来就是空串，不需要迁移。
 
@@ -58,6 +72,7 @@ Android 13+ 的剪贴板预览隐藏具体内容。
 - 切账号**只切"当前账号"**，其它账号的凭证和记录原样保留（切回来可直接刷新）
 - 全部数据只在本机 App 私有目录，不上传任何服务器
 - 手机号也存本地 —— 因为"用户确认续登后发送验证码"需要知道发给谁
+- 备份/注入账号时**两个文件都要带**（只拷 `accounts.json` 会丢记录）
 
 ## 界面（暗金风格，语义对齐 PC 版）
 
