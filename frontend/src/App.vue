@@ -847,6 +847,23 @@
       })
       const upCount = fiveStars.filter((item) => !item.isWai).length
       const waiCount = fiveStars.filter((item) => item.isWai).length
+      // 歪率按「小保底」口径：分母只算未处于大保底时抽出的五星。
+      // 歪后下一金必为 UP，那颗大保底金不是一次 50/50，不能进分母；
+      // 否则「歪 + 大保底 UP」会被算成 1/2 = 50%，实际小保底歪率是 1/1 = 100%。
+      // fiveStars 是「新→旧」且 drawIndex=0 是最新一抽，所以按 drawIndex 降序才是旧→新。
+      const chronologicalStars = [...fiveStars].sort((a, b) => b.drawIndex - a.drawIndex)
+      let smallPityCount = 0
+      let guaranteed = false
+      for (const star of chronologicalStars) {
+        if (star.isWai) {
+          smallPityCount += 1
+          guaranteed = true
+        } else if (guaranteed) {
+          guaranteed = false
+        } else {
+          smallPityCount += 1
+        }
+      }
       const expectedPulls = (hits) => hits > 0 ? (draws.length / hits).toFixed(1) : '—'
 
       return {
@@ -857,7 +874,7 @@
         fiveStars,
         avgSSR: expectedPulls(rarity[5]),
         avgUp: definition.isPermanent ? '—' : expectedPulls(upCount),
-        waiRate: definition.isPermanent ? '—' : (fiveStars.length ? ((waiCount / fiveStars.length) * 100).toFixed(1) : '0.0'),
+        waiRate: definition.isPermanent ? '—' : (smallPityCount ? ((waiCount / smallPityCount) * 100).toFixed(1) : '0.0'),
       }
     })
   })
@@ -1715,6 +1732,9 @@
               // 刷新记录列表并选中刚保存的记录
               await loadRecordList()
               selectedRecordId.value = uid
+              // 磁盘上的文件是「官方新数据 + 本地旧记录」合并后的结果；
+              // 上面的 gacha 只是官方半年窗口，必须回读一次，否则导入的历史记录会从界面消失
+              await importRecordInternal(uid)
             } else {
               console.error('[ERROR] 自动保存记录失败:', saveRes.msg)
               toast.error(`自动保存记录失败: ${saveRes.msg}`)

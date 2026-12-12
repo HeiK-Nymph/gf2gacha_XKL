@@ -16,6 +16,7 @@ import uk.gf2gacha.xkl.data.Gf2Api
 import uk.gf2gacha.xkl.data.PoolResult
 import uk.gf2gacha.xkl.data.SsrHit
 import uk.gf2gacha.xkl.data.SsrTable
+import uk.gf2gacha.xkl.data.SmallPity
 import uk.gf2gacha.xkl.data.Titles
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -82,10 +83,13 @@ object ShareCard {
             Gf2Api.POOL_CHARACTER, Gf2Api.POOL_WEAPON,
             Gf2Api.POOL_CUSTOM_CHARACTER, Gf2Api.POOL_CUSTOM_WEAPON
         )
-        val limitedSsr = limited.sumOf { type -> allResults.firstOrNull { it.poolType == type }?.ssrCount ?: 0 }
-        val limitedWai = limited.sumOf { type -> allResults.firstOrNull { it.poolType == type }?.waiCount ?: 0 }
-        val notWai = if (limitedSsr == 0) "—"
-        else String.format(java.util.Locale.US, "%.1f%%", (limitedSsr - limitedWai) * 100.0 / limitedSsr)
+        val limitedPools = limited.mapNotNull { type -> allResults.firstOrNull { it.poolType == type } }
+        val limitedSsr = limitedPools.sumOf { it.ssrCount }
+        val limitedWai = limitedPools.sumOf { it.waiCount }
+        // 小保底口径：大保底 UP 不进分母（与 App 主界面同一套规则）
+        val smallPity = SmallPity.of(limitedPools)
+        val notWai = if (smallPity.attempts == 0) "—"
+        else String.format(java.util.Locale.US, "%.1f%%", smallPity.notWaiRate * 100)
         // 平均 UP：限定池总抽数 ÷ UP 数；角色池与武器池的 UP 一起算
         val limitedDraws = limited.sumOf { type -> allResults.firstOrNull { it.poolType == type }?.total ?: 0 }
         val limitedUp = limitedSsr - limitedWai

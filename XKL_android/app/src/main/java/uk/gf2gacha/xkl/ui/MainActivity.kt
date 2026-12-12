@@ -56,6 +56,7 @@ import uk.gf2gacha.xkl.data.MiniProgramKey
 import uk.gf2gacha.xkl.data.PoolResult
 import uk.gf2gacha.xkl.data.SsrHit
 import uk.gf2gacha.xkl.data.SsrTable
+import uk.gf2gacha.xkl.data.SmallPity
 import uk.gf2gacha.xkl.data.Titles
 import uk.gf2gacha.xkl.data.UpdateChecker
 import uk.gf2gacha.xkl.share.ShareCard
@@ -591,8 +592,11 @@ class MainActivity : AppCompatActivity() {
         val limitedUp = limitedSsr - limitedWai
         val average = if (limitedUp == 0) "—"
         else Math.round(limitedDraws.toFloat() / limitedUp).toString() + " 抽"
-        val notWai = if (limitedSsr == 0) "—"
-        else String.format(Locale.US, "%.1f%%", (limitedSsr - limitedWai) * 100.0 / limitedSsr)
+        // 小保底口径：大保底 UP 不是一次 50/50，不进分母。
+        // 每个池子的大保底状态相互独立，按池跑完状态机再合计（与 PC 同一套规则）。
+        val smallPity = SmallPity.of(limited.mapNotNull { results[it] })
+        val notWai = if (smallPity.attempts == 0) "—"
+        else String.format(Locale.US, "%.1f%%", smallPity.notWaiRate * 100)
 
         heroRow.removeAllViews()
         addColumn(heroRow, "$total 抽", getString(R.string.main_total), 24f)
