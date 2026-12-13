@@ -5,7 +5,6 @@
       <div class="window-titlebar-drag pywebview-drag-region">
         <img class="window-titlebar-logo" :src="appIconUrl" alt="" aria-hidden="true">
         <span class="window-titlebar-title">夏克里助手</span>
-        <span class="window-titlebar-sub">XKL // DESKTOP TERMINAL</span>
       </div>
       <div class="window-controls" aria-label="窗口控制">
         <button type="button" class="window-control" aria-label="最小化" title="最小化" @click="windowControl('window_minimize')">
@@ -30,29 +29,18 @@
 
     <!-- 侧边导航 -->
     <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark"><img :src="appIconUrl" alt="夏克里助手 Logo"></div>
-        <div class="brand-text">
-          <div class="brand-name">夏克里助手</div>
-          <div class="brand-sub">GF2 // ARCHIVE UNIT</div>
-        </div>
-      </div>
-      <div class="nav-label">TACTICAL MENU</div>
       <nav class="side-nav">
         <button type="button" class="nav-item" :class="{ active: view === 'overview' }" @click="view = 'overview'">
           <AppIcon name="grid" :size="16" />
-          <span class="nav-copy"><strong>总览</strong><small>OVERVIEW</small></span>
-          <span class="nav-index">01</span>
+          <span class="nav-copy"><strong>抽卡分析</strong></span>
         </button>
         <button type="button" class="nav-item" :class="{ active: view === 'tools' }" @click="switchToTools">
           <AppIcon name="tool" :size="16" />
-          <span class="nav-copy"><strong>工具</strong><small>SYSTEMS</small></span>
-          <span class="nav-index">02</span>
+          <span class="nav-copy"><strong>工具</strong></span>
         </button>
         <button type="button" class="nav-item" :class="{ active: view === 'community' }" @click="switchToCommunity">
           <AppIcon name="gift" :size="16" />
-          <span class="nav-copy"><strong>社区</strong><small>COMMUNITY</small></span>
-          <span class="nav-index">03</span>
+          <span class="nav-copy"><strong>社区</strong></span>
         </button>
       </nav>
       <div class="side-footer">
@@ -60,7 +48,7 @@
           <span class="app-dot" :class="statusDotClass" />
           <span>{{ statusShort }}</span>
         </div>
-        <div class="side-meta"><span>v{{ currentVersion }}</span><span>LOCAL AUTH</span></div>
+        <div class="side-meta"><span>v{{ currentVersion }}</span></div>
       </div>
     </aside>
 
@@ -68,9 +56,8 @@
     <div class="main-col">
       <header class="topbar">
         <div class="topbar-left">
-          <div class="archive-code"><span>ARCHIVE</span><strong>01</strong></div>
           <div class="record-field">
-            <span class="record-label">抽卡记录 / DRAW LOG</span>
+            <span class="record-label">账号</span>
             <AppSelect
               v-model="selectedRecordId"
               :options="recordList"
@@ -108,143 +95,57 @@
       <main ref="contentRef" class="content" @scroll.passive="onContentScroll">
         <transition name="view-shift" mode="out-in">
           <!-- 总览 -->
-          <section v-if="view === 'overview'" key="overview" class="view-panel">
+          <section v-if="view === 'overview' && !overviewStats.draws" key="empty" class="overview-empty" role="status">
+            <AppIcon name="chart" :size="36" />
+            <h2>{{ recordList.length && !selectedRecordId ? '请选择抽卡记录' : '暂无抽卡记录' }}</h2>
+            <p v-if="recordList.length">在顶部选择账号，或点击「更新记录」获取最新记录。</p>
+            <p v-else>点击右上角「更新记录」获取记录，或在「工具」中导入。</p>
+          </section>
+          <section v-else-if="view === 'overview'" key="overview" class="view-panel">
             <div class="overview-hero">
               <div class="hero-copy">
-                <div class="section-kicker"><span class="section-index">01</span> OPERATIONS / RECORD MONITOR</div>
                 <h2 class="page-title">抽卡总览</h2>
-                <p class="page-desc">追踪作战档案、五星获取与当前保底进度。</p>
               </div>
               <div class="hero-side">
                 <div class="quick-stats" aria-label="抽卡数据摘要">
-                  <div class="quick-stat"><span>记录总数</span><strong>{{ overviewStats.draws }}</strong><small>DRAWS</small></div>
-                  <div class="quick-stat"><span>五星记录</span><strong>{{ overviewStats.ssr }}</strong><small>SSR</small></div>
-                  <div class="quick-stat"><span>活跃卡池</span><strong>{{ overviewStats.activePools }}</strong><small>POOLS</small></div>
-                </div>
-                <div class="display-mode-wrap">
-                  <span>DISPLAY MODE</span>
-                  <div class="display-mode-switch" role="group" aria-label="抽卡显示模式">
-                    <button type="button" :class="{ active: homeMode === 'records' }" :aria-pressed="homeMode === 'records'" @click="homeMode = 'records'">
-                      <AppIcon name="grid" :size="12" />记录
-                    </button>
-                    <button type="button" :class="{ active: homeMode === 'analytics' }" :aria-pressed="homeMode === 'analytics'" @click="homeMode = 'analytics'">
-                      <AppIcon name="chart" :size="12" />统计
-                    </button>
-                  </div>
+                  <div class="quick-stat"><span>总抽数</span><strong>{{ overviewStats.draws }}</strong></div>
+                  <div class="quick-stat" title="四个限定池总抽数 ÷ UP 数"><span>平均 UP</span><strong>{{ overviewStats.averageUp }}</strong></div>
+                  <div class="quick-stat" title="仅统计小保底，不含大保底 UP"><span>小保底不歪率</span><strong>{{ overviewStats.notWaiRate }}</strong></div>
+                  <div class="quick-stat"><span>五星数</span><strong>{{ overviewStats.ssr }}</strong></div>
+                  <div class="quick-stat"><span>活跃卡池</span><strong>{{ overviewStats.activePools }}</strong></div>
                 </div>
               </div>
             </div>
-
-            <transition name="mode-shift" mode="out-in">
-            <div v-if="homeMode === 'records'" key="records" class="home-mode-panel">
-            <div class="section-bar">
-              <div>
-                <span class="section-kicker">02 / ARCHIVE BREAKDOWN</span>
-                <h3>卡池记录</h3>
-              </div>
-              <div class="section-actions">
-                <span class="section-status">LIVE DATA · {{ overviewStats.activePools }} ACTIVE</span>
-                <button
-                  type="button"
-                  class="row-collapse-btn"
-                  :class="{ collapsed: collapsedPoolRows.main }"
-                  :aria-expanded="!collapsedPoolRows.main"
-                  @click="togglePoolRow('main')"
-                >
-                  {{ collapsedPoolRows.main ? '展开本行' : '收起本行' }}
+            <section v-for="row in poolRows" :key="row.key">
+              <div class="section-bar">
+                <h3>{{ row.title }}</h3>
+                <button type="button" class="row-collapse-btn" :class="{ collapsed: collapsedPoolRows[row.key] }"
+                  :aria-expanded="!collapsedPoolRows[row.key]" @click="togglePoolRow(row.key)">
+                  {{ collapsedPoolRows[row.key] ? '展开本行' : '收起本行' }}
                   <AppIcon name="chevron-down" :size="11" class="row-collapse-icon" />
                 </button>
               </div>
-            </div>
-
-            <div class="pool-grid" :class="{ 'is-collapsed': collapsedPoolRows.main }">
-              <article class="pool-card">
-                <header class="pool-card-head">
-                  <div><span class="pool-code">POOL / 01</span><h4 class="pool-name">角色池</h4></div>
-                  <span class="pool-type">CHARACTER</span>
-                </header>
-                <GachaItem pool_type="character" :collapsed="collapsedPoolRows.main" />
-              </article>
-              <article class="pool-card">
-                <header class="pool-card-head">
-                  <div><span class="pool-code">POOL / 02</span><h4 class="pool-name">武器池</h4></div>
-                  <span class="pool-type">WEAPON</span>
-                </header>
-                <GachaItem pool_type="weapon" :collapsed="collapsedPoolRows.main" />
-              </article>
-              <article class="pool-card">
-                <header class="pool-card-head">
-                  <div><span class="pool-code">POOL / 03</span><h4 class="pool-name">常驻池</h4></div>
-                  <span class="pool-type">STANDARD</span>
-                </header>
-                <GachaItem pool_type="permanent" :collapsed="collapsedPoolRows.main" />
-              </article>
-            </div>
-
-            <div class="custom-pools-block">
-              <div class="section-bar section-bar--compact">
-                <div>
-                  <span class="section-kicker">03 / CUSTOM PROCUREMENT</span>
-                  <h3>自选采购记录</h3>
-                </div>
-                <div class="section-actions">
-                  <span class="section-status">AUTO TARGETING</span>
-                  <button
-                    type="button"
-                    class="row-collapse-btn"
-                    :class="{ collapsed: collapsedPoolRows.custom }"
-                    :aria-expanded="!collapsedPoolRows.custom"
-                    @click="togglePoolRow('custom')"
-                  >
-                    {{ collapsedPoolRows.custom ? '展开本行' : '收起本行' }}
-                    <AppIcon name="chevron-down" :size="11" class="row-collapse-icon" />
-                  </button>
-                </div>
-              </div>
-              <div class="pool-grid pool-grid--two" :class="{ 'is-collapsed': collapsedPoolRows.custom }">
-                <article class="pool-card">
-                  <header class="pool-card-head">
-                    <div><span class="pool-code">POOL / C1</span><h4 class="pool-name">自选角色池</h4></div>
-                    <span class="pool-type">TARGET</span>
-                  </header>
-                  <GachaItem pool_type="custom_character" :collapsed="collapsedPoolRows.custom" />
-                </article>
-                <article class="pool-card">
-                  <header class="pool-card-head">
-                    <div><span class="pool-code">POOL / C2</span><h4 class="pool-name">自选武器池</h4></div>
-                    <span class="pool-type">TARGET</span>
-                  </header>
-                  <GachaItem pool_type="custom_weapon" :collapsed="collapsedPoolRows.custom" />
+              <div class="pool-grid" :class="{ 'pool-grid--two': row.key === 'custom' }">
+                <article v-for="pool in row.pools" :key="pool.key" class="pool-card">
+                  <h4 class="pool-name">{{ pool.label }}</h4>
+                  <GachaItem :pool_type="pool.key" :collapsed="collapsedPoolRows[row.key]">
+                    <template #summary>
+                      <PoolAnalytics v-if="pool.total" :pool="pool" :compact="collapsedPoolRows[row.key]" />
+                    </template>
+                  </GachaItem>
                 </article>
               </div>
-            </div>
-            </div>
-
-            <div v-else key="analytics" class="home-mode-panel analytics-mode">
-              <div class="section-bar">
-                <div>
-                  <span class="section-kicker">02 / COMBAT STATISTICS</span>
-                  <h3>卡池统计</h3>
-                </div>
-                <span class="section-status">RARITY ANALYSIS · {{ analyticsPools.length }} POOLS</span>
-              </div>
-              <div class="analytics-grid">
-                <PoolAnalytics v-for="pool in analyticsPools" :key="pool.key" :pool="pool" />
-              </div>
-            </div>
-            </transition>
+            </section>
           </section>
           <!-- 工具 -->
           <section v-else-if="view === 'tools'" key="tools" class="tools-view view-panel">
             <div class="tools-intro">
               <div>
-                <div class="section-kicker"><span class="section-index">02</span> SYSTEMS / DIAGNOSTICS</div>
                 <h2 class="page-title">工具与状态</h2>
-                <p class="page-desc">检查捕获链路、导出凭证并维护本地运行环境。</p>
               </div>
               <div class="system-ready">
                 <span class="app-dot" :class="statusDotClass" />
-                <div><strong>{{ statusShort }}</strong><small>SYSTEM STATUS</small></div>
+                <div><strong>{{ statusShort }}</strong></div>
               </div>
             </div>
             <div class="tools-grid">          <div class="tool-card">
@@ -253,8 +154,7 @@
               <h3>小程序导入钥匙</h3>
             </div>
             <p class="tool-desc">
-              把当前捕获的游戏凭证导出成 XKL1 钥匙，在微信小程序「夏克里助手」→ 抽卡分析
-              里粘贴导入。钥匙是短期凭证，导入完成后不要保存。
+              在「夏克里助手」小程序的「抽卡分析」页粘贴钥匙。钥匙含登录凭证，请勿分享或保存。
             </p>
             <div class="key-grid">
               <div class="key-field">
@@ -328,9 +228,7 @@
               <h3>记录导入 / 导出</h3>
             </div>
             <p class="tool-desc">
-              在本地记录与其它工具的记录文件之间互导。导入会与本地记录合并，写入前自动备份为
-              &lt;uid&gt;.json.bak；文件里没有账号信息时会先让你选/填 UID。RawJson 与 MccExcel
-              可按格式导出给别的工具用。
+              导入时先备份，再合并本地记录。文件缺少 UID 时，请选择或填写账号。
             </p>
             <div class="tool-actions">
               <AppButton size="sm" variant="quiet" @click="importRawJson(false)">导入RawJson</AppButton>
@@ -352,8 +250,7 @@
               <h3>账号管理</h3>
             </div>
             <p class="tool-desc">
-              本地抽卡记录按 UID 分文件保存（导入时手输的 UID 也会出现在这里）。删除会移除该 UID
-              的记录与备份文件，无法恢复。
+              删除账号会永久移除该账号的本地记录和备份。
             </p>
             <ul v-if="recordList.length" class="account-rows">
               <li v-for="uid in recordList" :key="uid" class="account-row">
@@ -376,7 +273,7 @@
               <AppIcon name="shield" :size="16" class="tool-icon" />
               <h3>抓包证书</h3>
             </div>
-            <p class="tool-desc">安装一次本工具生成的专属证书，游戏流量才能被解密捕获；卸载会移除证书并解除系统代理。</p>
+            <p class="tool-desc">首次获取记录需安装证书以解密抽卡请求。卸载证书会同时解除系统代理。</p>
             <div class="tool-actions">
               <AppButton size="sm" variant="quiet" @click="installCert">安装证书</AppButton>
               <AppButton size="sm" variant="danger" @click="uninstallCert">卸载证书</AppButton>
@@ -412,13 +309,11 @@
           <section v-else key="community" class="tools-view view-panel">
             <div class="tools-intro">
               <div>
-                <div class="section-kicker"><span class="section-index">03</span> COMMUNITY / DAILY OPS</div>
                 <h2 class="page-title">社区日常</h2>
-                <p class="page-desc">复用游戏凭证登录社区，一键完成签到、每日任务与积分兑换。</p>
               </div>
               <div class="system-ready">
                 <span class="app-dot" :class="communityDotClass" />
-                <div><strong>{{ communityStatusText }}</strong><small>COMMUNITY LINK</small></div>
+                <div><strong>{{ communityStatusText }}</strong></div>
               </div>
             </div>
 
@@ -452,7 +347,7 @@
                   </div>
                 </div>
                 <p v-else class="tool-desc">
-                  {{ community?.message || '尚未绑定：先在游戏里打开「招募 · 访问详情」并点一次「更新记录」，再点「绑定社区」。' }}
+                  {{ community?.message || '在游戏中打开「招募 · 访问详情」，回到助手更新记录后再绑定。' }}
                 </p>
                 <p v-if="community?.error" class="tool-desc community-error">状态未完整获取：{{ community.error }}</p>
                 <div class="tool-actions">
@@ -465,7 +360,7 @@
                       size="sm"
                       variant="quiet"
                       :loading="communityBinding"
-                      title="用当前游戏凭证换一张新票；换游戏账号时用"
+                      title="切换游戏账号后请重新绑定"
                       @click="bindCommunity"
                     >
                       重新绑定
@@ -498,7 +393,6 @@
                   </div>
                   <div v-if="!communityTasks.length" class="status-hint">绑定后显示任务进度</div>
                 </div>
-                <p class="tool-desc">浏览 3 次、点赞 3 次、分享 1 次；动作即计数，没有领取按钮。</p>
               </div>
 
               <!-- 兑换 -->
@@ -514,7 +408,7 @@
                   <div v-if="!communityExchange.length" class="status-hint">绑定后显示兑换清单</div>
                 </div>
                 <p class="tool-desc">
-                  一键兑换顺序：基原信息核 → 情报拼图 ×2 → 萨狄斯金 → 战场报告 → 解析图纸；积分不够或兑换次数用完会自动跳过。
+                  优先兑换：基原信息核 → 情报拼图 ×2 → 萨狄斯金 → 战场报告 → 解析图纸。积分不足或次数用完时跳过。
                 </p>
               </div>
 
@@ -526,7 +420,7 @@
                 <div class="status-rows status-rows--inline">
                   <div v-if="communityRunning" class="status-row">
                     <span class="status-label">进行中</span>
-                    <span class="status-value">正在签到 / 做任务 / 兑换，请稍候…</span>
+                    <span class="status-value">正在完成社区日常…</span>
                   </div>
                   <div v-for="(step, index) in communitySteps" :key="index" class="status-row">
                     <span class="status-label">{{ step.name }}</span>
@@ -547,64 +441,20 @@
     </div>
 
     <!-- 离屏截图容器（用于生成分享图片，保持浅色样式） -->
-    <div ref="screenshotContainerRef" class="screenshot-container" :class="{ 'is-analytics-share': shareStyle === 'analytics' }">
-      <div v-show="shareStyle === 'records'" class="share-record-layout">
-        <div class="screenshot-pools-row">
-        <div class="screenshot-pool-item" v-show="sharePoolChecked('character')">
-          <span class="screenshot-pool-title">角色池</span>
-          <GachaItem pool_type="character" share-mode />
-        </div>
-        <div class="screenshot-pool-item" v-show="sharePoolChecked('weapon')">
-          <span class="screenshot-pool-title">武器池</span>
-          <GachaItem pool_type="weapon" share-mode />
-        </div>
-        <div class="screenshot-pool-item" v-show="sharePoolChecked('permanent')">
-          <span class="screenshot-pool-title">常驻池</span>
-          <GachaItem pool_type="permanent" share-mode />
-        </div>
-        <div class="screenshot-pool-item" v-show="sharePoolChecked('custom_character')">
-          <span class="screenshot-pool-title">自选角色池</span>
-          <GachaItem pool_type="custom_character" share-mode />
-        </div>
-        <div class="screenshot-pool-item" v-show="sharePoolChecked('custom_weapon')">
-          <span class="screenshot-pool-title">自选武器池</span>
-          <GachaItem pool_type="custom_weapon" share-mode />
-        </div>
-      </div>
-      </div>
-
-      <div v-show="shareStyle === 'analytics'" class="share-analytics-layout">
-        <header class="share-report-head">
-          <div class="share-report-brand"><span>XKL</span> / FIELD RECORD ANALYSIS</div>
-          <div class="share-report-title">抽卡统计报告</div>
-          <div class="share-report-meta">
-            <span>卡池 {{ shareAnalyticsSummary.pools }}</span>
-            <span>累计 {{ shareAnalyticsSummary.total }} 抽</span>
-            <span>五星 {{ shareAnalyticsSummary.ssr }}</span>
-          </div>
-        </header>
-        <div class="share-analytics-grid">
-          <PoolAnalytics v-for="pool in shareAnalyticsPools" :key="pool.key" :pool="pool" />
-        </div>
+    <div ref="screenshotContainerRef" class="screenshot-container">
+      <div class="screenshot-pools-row">
+        <section v-for="pool in shareAnalyticsPools" :key="pool.key" class="screenshot-pool-item">
+          <h3 class="screenshot-pool-title">{{ pool.label }}</h3>
+          <GachaItem :pool_type="pool.key" share-mode>
+            <template #before-bars>
+              <PoolAnalytics :pool="pool" compact />
+            </template>
+          </GachaItem>
+        </section>
       </div>
     </div>
 
-    <!-- 分享：先勾选要分享的卡池，再出图 -->
-    <AppDialog v-model="shareDialogVisible" title="生成分享图" width="500px">
-      <div class="share-style-section">
-        <span class="share-section-label">分享样式 / SHARE STYLE</span>
-        <div class="share-style-options">
-          <button type="button" class="share-style-option" :class="{ active: shareStyle === 'records' }" @click="shareStyle = 'records'">
-            <AppIcon name="grid" :size="15" />
-            <span><strong>记录视图</strong><small>卡池详情与五星记录</small></span>
-          </button>
-          <button type="button" class="share-style-option" :class="{ active: shareStyle === 'analytics' }" @click="shareStyle = 'analytics'">
-            <AppIcon name="chart" :size="15" />
-            <span><strong>统计视图</strong><small>星级分布与作战指标</small></span>
-          </button>
-        </div>
-      </div>
-      <span class="share-section-label share-section-label--pools">选择卡池 / POOLS</span>
+    <AppDialog v-model="shareDialogVisible" title="选择分享卡池" width="420px">
       <div class="share-pool-list">
         <AppCheck
           v-for="pool in sharePoolOptions"
@@ -651,7 +501,7 @@
     <AppDialog v-model="announcementDialogVisible" width="680px" :show-close="false" :close-on-click-outside="false">
       <template #header>
         <div class="announcement-header">
-          <div class="announcement-kicker"><span class="announcement-kicker-line"></span>ANNOUNCEMENT / 公告</div>
+          <div class="announcement-kicker"><span class="announcement-kicker-line"></span>公告</div>
           <button type="button" class="announcement-close" aria-label="关闭公告" @click="announcementDialogVisible = false">
             <AppIcon name="close" :size="16" />
           </button>
@@ -778,27 +628,24 @@
 
   // 总览摘要：按卡池去重统计展示，不改变 GachaItem 的保底计算口径
   const overviewStats = computed(() => {
-    const permanent = ssrStore.SSR_permanent || {}
-    const pools = [
-      { records: gachaRecordStore.characterGacha, map: { ...permanent, ...(ssrStore.SSR_character || {}) } },
-      { records: gachaRecordStore.weaponGacha, map: { ...permanent, ...(ssrStore.SSR_weapon || {}) } },
-      { records: gachaRecordStore.permanentGacha, map: permanent },
-      { records: gachaRecordStore.customCharacterGacha, map: { ...permanent, ...(ssrStore.SSR_custom_character || {}) } },
-      { records: gachaRecordStore.customWeaponGacha, map: { ...permanent, ...(ssrStore.SSR_custom_weapon || {}) } },
-    ]
-    let draws = 0
-    let ssr = 0
-    let activePools = 0
-    for (const pool of pools) {
-      const pages = Array.isArray(pool.records) ? pool.records : []
-      const list = pages.flatMap((page) => page?.data?.list || [])
-      if (list.length) activePools++
-      draws += list.length
-      for (const draw of list) {
-        if (Object.prototype.hasOwnProperty.call(pool.map, String(draw.item))) ssr++
-      }
+    let draws = 0, ssr = 0, activePools = 0
+    let limitedDraws = 0, ups = 0, attempts = 0, misses = 0
+    for (const pool of analyticsPools.value) {
+      draws += pool.total
+      ssr += pool.rarity[5]
+      if (pool.total) activePools++
+      if (pool.isPermanent) continue
+      // 各池独立判定大小保底，再合计次数，不能平均各池百分比。
+      limitedDraws += pool.total
+      ups += pool.upCount
+      attempts += pool.smallPityCount
+      misses += pool.waiCount
     }
-    return { draws, ssr, activePools }
+    return {
+      draws, ssr, activePools,
+      averageUp: ups ? `${Math.round(limitedDraws / ups)} 抽` : '—',
+      notWaiRate: attempts ? `${((attempts - misses) * 100 / attempts).toFixed(1)}%` : '—',
+    }
   })
 
   const analyticsPools = computed(() => {
@@ -872,6 +719,7 @@
         pad: fiveStars.length ? fiveStars[0].drawIndex : draws.length,
         rarity,
         fiveStars,
+        upCount, waiCount, smallPityCount,
         avgSSR: expectedPulls(rarity[5]),
         avgUp: definition.isPermanent ? '—' : expectedPulls(upCount),
         waiRate: definition.isPermanent ? '—' : (smallPityCount ? ((waiCount / smallPityCount) * 100).toFixed(1) : '0.0'),
@@ -886,7 +734,10 @@
   const scrollOverviewToTop = () => {
     contentRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
   }
-  const homeMode = ref('records')
+  const poolRows = computed(() => [
+    { key: 'main', title: '卡池记录', pools: analyticsPools.value.filter(pool => !pool.key.startsWith('custom_')) },
+    { key: 'custom', title: '自选采购记录', pools: analyticsPools.value.filter(pool => pool.key.startsWith('custom_')) },
+  ])
   const togglePoolRow = (row) => {
     collapsedPoolRows.value[row] = !collapsedPoolRows.value[row]
   }
@@ -935,7 +786,7 @@
     if (communityLoading.value) return '读取中'
     if (!community.value) return '未连接'
     if (!communityReady.value) return '未绑定'
-    return communityTokenExpired.value ? '令牌过期' : '已连接'
+    return communityTokenExpired.value ? '登录已过期，请重新绑定' : '已连接'
   })
 
   const refreshCommunity = async (notify = false) => {
@@ -1017,21 +868,14 @@
   ]
   const shareDialogVisible = ref(false)
   const selectedSharePools = ref([])
-  const shareStyle = ref('records')
   const shareAnalyticsPools = computed(() =>
     analyticsPools.value.filter((pool) => selectedSharePools.value.includes(pool.key))
   )
-  const shareAnalyticsSummary = computed(() => ({
-    pools: shareAnalyticsPools.value.length,
-    total: shareAnalyticsPools.value.reduce((sum, pool) => sum + pool.total, 0),
-    ssr: shareAnalyticsPools.value.reduce((sum, pool) => sum + (pool.rarity?.[5] || 0), 0),
-  }))
   const sharePoolHasRecords = (storeKey) => {
     const pages = (gachaRecordStore.gacha || {})[storeKey] || []
     return Array.isArray(pages) && pages.some((page) => ((page || {}).data || {}).list?.length > 0)
   }
 
-  const sharePoolChecked = (key) => selectedSharePools.value.includes(key)
 
   const toggleSharePool = (key, checked) => {
     if (checked) {
@@ -1052,7 +896,6 @@
       return
     }
     selectedSharePools.value = withRecords.map((pool) => pool.key)
-    shareStyle.value = homeMode.value === 'analytics' ? 'analytics' : 'records'
     shareDialogVisible.value = true
   }
 
@@ -1132,10 +975,10 @@
   const captureText = computed(() => {
     const info = captureInfo.value || {}
     if (!info.exists || !info.size) {
-      return '尚未捕获（先在游戏里打开「招募 · 访问详情」页面）'
+      return '尚未捕获'
     }
     if (!info.has_authorization) {
-      return '捕获异常：缺少 Authorization'
+      return '缺少游戏登录凭证'
     }
     const time = (info.captured_at || '').substring(11, 19)
     const age = info.age_text ? `（${info.age_text}）` : ''
@@ -1143,11 +986,11 @@
   })
 
   const proxyStatusText = computed(() => {
-    if (!proxyReady.value) return '未启动（请重启本工具）'
+    if (!proxyReady.value) return '未启动'
     if (!proxyApplied.value) {
       return proxyError.value
         ? `系统代理未接管：${proxyError.value}`
-        : '已启动，系统代理未接管（请先安装证书）'
+        : '已启动，未接管系统代理'
     }
     return `运行中（仅解密抽卡接口） 127.0.0.1:${proxyPort.value}`
   })
@@ -1161,20 +1004,20 @@
 
   const statusHint = computed(() => {
     if (!proxyReady.value) {
-      return '代理未启动，游戏请求不会被捕获，请重启本工具'
+      return '代理未启动，请重启助手'
     }
     if (!proxyApplied.value) {
       return proxyError.value
         ? `系统代理未接管：${proxyError.value}`
-        : '代理已启动，但系统代理未接管；请先安装证书'
+        : '请先在「工具」中安装证书'
     }
     if (!captureReplayable.value) {
-      return '打开游戏 → 进入「招募 · 访问详情」页面，然后点『更新记录』'
+      return '在游戏里打开「招募 · 访问详情」，再点「更新记录」'
     }
     if (captureInfo.value.stale) {
-      return '这份请求比较旧，更新失败时请在游戏里重开一次「招募 · 访问详情」页面'
+      return '如更新失败，请重新打开游戏中的「招募 · 访问详情」'
     }
-    return '可以直接点『更新记录』了'
+    return '可更新记录'
   })
 
   // 等 pywebview 注入 api（页面脚本有时比后端就绪更早）
@@ -1192,7 +1035,7 @@
 
     const stamp = captureInfo.value.captured_at || ''
     if (notify && stamp && lastSeenCapture.value && stamp !== lastSeenCapture.value) {
-      toast.success('已捕获到游戏抽卡请求，现在可以点「更新记录」了')
+      toast.success('已就绪，请点「更新记录」')
     }
     if (stamp) lastSeenCapture.value = stamp
   }
@@ -1239,8 +1082,8 @@
     const status = keyStatus.value
     if (!status) return '读取中…'
     const capture = status.capture || {}
-    if (!capture.exists) return '尚未捕获（先在游戏里打开「招募 · 访问详情」页面）'
-    if (!status.has_credential) return '捕获异常：缺少 Authorization'
+    if (!capture.exists) return '请在游戏中打开「招募 · 访问详情」'
+    if (!status.has_credential) return '缺少游戏登录凭证'
     return `已捕获${capture.age_text ? ` ${capture.age_text}` : ''}`
   })
 
@@ -1478,7 +1321,6 @@
       await importRecordInternal(res.uid)
       // 导入是"想看这个号的数据"，直接切回总览，不把人留在工具页
       view.value = 'overview'
-      homeMode.value = 'records'
     } catch (e) {
       console.error(`[ERROR] ${label} 失败:`, e)
       toast.error(`${label} 失败: ${e.message || e}`)
@@ -1719,7 +1561,6 @@
        closeLoading()
 
        if (res.status == 'success'){
-          toast.success(res.msg)
           // 新的数据结构包含uid和gacha
           gachaRecordStore.gacha = res.data.gacha
 
@@ -1728,7 +1569,7 @@
             const uid = res.data.uid.toString()
             const saveRes = await window.pywebview.api.export_record(uid, gachaRecordStore.gacha)
             if (saveRes.status == 'success') {
-              toast.success(`记录已自动保存: ${uid}`)
+              toast.success(`已更新并保存 UID ${uid} 的记录`)
               // 刷新记录列表并选中刚保存的记录
               await loadRecordList()
               selectedRecordId.value = uid
@@ -1739,6 +1580,8 @@
               console.error('[ERROR] 自动保存记录失败:', saveRes.msg)
               toast.error(`自动保存记录失败: ${saveRes.msg}`)
             }
+          } else {
+            toast.warning('已获取记录，但缺少 UID，无法自动保存')
           }
        }else{
           console.error('[ERROR] 获取记录失败:', res.code, res.msg)
@@ -1810,7 +1653,7 @@
       // 截图和剪贴板操作全部由后端通过 evaluate_js 完成（避免大数据通过 api 参数被截断）
       const res = await window.pywebview.api.copy_image_to_clipboard()
       if (res && res.status === 'success') {
-        toast.success('截图已复制到剪贴板，可直接粘贴使用')
+        toast.success('分享图已复制')
       } else {
         toast.error(`复制失败: ${res?.message || '未知错误'}`)
       }
@@ -1822,15 +1665,11 @@
     }
   }
 
-  // 后台刷新结束后按最终来源提示；内置表只用于让页面先显示。
+  // 正常刷新不打扰用户，仅提示影响五星识别的异常。
   watch(() => [ssrStore.source, ssrStore.isRefreshing], ([source, refreshing]) => {
     if (disposed || refreshing) return
-    if (source === 'local-proto') {
-      toast.success('正在使用最新五星数据')
-    } else if (source === 'remote') {
-      toast.success('正在使用远端五星数据')
-    } else if (source === 'local-json') {
-      toast.warning('正在使用本地五星数据(可能不是最新)')
+    if (source === 'local-json') {
+      toast.warning('五星名单未更新，可能漏算新角色或武器')
     } else if (source === 'error') {
       toast.error('无法加载五星数据')
     }
@@ -1886,580 +1725,8 @@
 
 </script>
 
+<style src="./styles/desktop.css"></style>
 <style>
-  /* ============================================================
-     Application shell — GF2 tactical operations console
-     ============================================================ */
-  .app-shell {
-    height: 100vh;
-    display: grid;
-    grid-template-columns: 224px minmax(0, 1fr);
-    grid-template-rows: 31px minmax(0, 1fr);
-    overflow: hidden;
-    background: var(--ink-1000);
-  }
-
-  /* ---------- Custom window title bar ---------- */
-  .window-titlebar {
-    position: relative;
-    z-index: 10000;
-    grid-column: 1 / -1;
-    grid-row: 1;
-    height: 31px;
-    display: flex;
-    align-items: stretch;
-    color: #8d9498;
-    background: #090b0d;
-    border-bottom: 1px solid #282d31;
-    user-select: none;
-  }
-  .window-titlebar-drag {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding-left: 12px;
-    cursor: default;
-    -webkit-app-region: drag;
-  }
-  .window-titlebar-logo {
-    width: 16px;
-    height: 16px;
-    flex: none;
-    object-fit: contain;
-  }
-  .window-titlebar-title {
-    color: #c6c8c5;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-  }
-  .window-titlebar-sub {
-    padding-left: 9px;
-    border-left: 1px solid #30363a;
-    color: #555d62;
-    font: 7.5px/1 var(--font-technical);
-    letter-spacing: 1.05px;
-  }
-  .window-controls {
-    display: flex;
-    height: 100%;
-    flex: none;
-    -webkit-app-region: no-drag;
-  }
-  .window-control {
-    width: 43px;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-left: 1px solid transparent;
-    background: transparent;
-    color: #777f84;
-    cursor: pointer;
-    transition: background 0.13s ease, color 0.13s ease;
-  }
-  .window-control:hover { background: #20252a; color: #fff; }
-  .window-control:focus-visible { outline: 1px solid var(--signal); outline-offset: -2px; }
-  .window-control--close:hover { background: #b84136; color: #fff; }
-
-  /* ---------- Left command rail ---------- */
-  .sidebar {
-    position: relative;
-    z-index: 5;
-    grid-column: 1;
-    grid-row: 2;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    background:
-      linear-gradient(180deg, rgba(239, 100, 47, 0.08), transparent 180px),
-      repeating-linear-gradient(90deg, transparent 0 31px, rgba(255, 255, 255, 0.018) 31px 32px),
-      var(--ink-950);
-    border-right: 1px solid var(--ink-700);
-  }
-  .sidebar::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: -1px;
-    width: 2px;
-    height: 96px;
-    background: linear-gradient(180deg, var(--signal), transparent);
-    pointer-events: none;
-  }
-
-  .brand {
-    position: relative;
-    flex: none;
-    height: 80px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 18px;
-    border-bottom: 1px solid var(--ink-700);
-    background: rgba(0, 0, 0, 0.12);
-  }
-  .brand-mark {
-    position: relative;
-    width: 43px;
-    height: 43px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    overflow: hidden;
-    background: #0b0d0f;
-    border: 1px solid #4a3a2a;
-    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  }
-  .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .brand-text { min-width: 0; }
-  .brand-name {
-    color: var(--text-1);
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-    white-space: nowrap;
-  }
-  .brand-sub {
-    margin-top: 4px;
-    color: var(--text-3);
-    font: 8.5px/1.2 var(--font-technical);
-    letter-spacing: 1.25px;
-    white-space: nowrap;
-  }
-
-  .nav-label {
-    flex: none;
-    padding: 20px 18px 8px;
-    color: #5f666b;
-    font: 8.5px/1 var(--font-technical);
-    letter-spacing: 1.8px;
-  }
-  .side-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 0 10px;
-  }
-  .nav-item {
-    position: relative;
-    width: 100%;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 0 12px 0 14px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--text-2);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.16s ease, color 0.16s ease;
-  }
-  .nav-item::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 3px;
-    height: 0;
-    background: var(--signal);
-    transform: translateY(-50%);
-    transition: height 0.16s ease;
-  }
-  .nav-item:hover { background: rgba(255, 255, 255, 0.045); color: var(--text-1); }
-  .nav-item:focus-visible { outline: 1px solid var(--signal); outline-offset: -3px; }
-  .nav-item.active {
-    background: linear-gradient(90deg, rgba(239, 100, 47, 0.16), rgba(239, 100, 47, 0.025));
-    color: #fff;
-  }
-  .nav-item.active::before { height: 25px; }
-  .nav-item .app-icon { flex: none; opacity: 0.86; }
-  .nav-item.active .app-icon { color: var(--signal-hi); opacity: 1; }
-  .nav-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .nav-copy strong { font-size: 13.5px; font-weight: 650; letter-spacing: 0.6px; }
-  .nav-copy small { color: #666d72; font: 8px/1 var(--font-technical); letter-spacing: 1.2px; }
-  .nav-item.active .nav-copy small { color: #9b7563; }
-  .nav-index {
-    margin-left: auto;
-    color: #4e555a;
-    font: 9px/1 var(--font-technical);
-    letter-spacing: 0.8px;
-  }
-  .nav-item.active .nav-index { color: var(--signal-hi); }
-
-  .side-footer {
-    margin-top: auto;
-    padding: 15px 18px 17px;
-    border-top: 1px solid var(--ink-700);
-    background: rgba(0, 0, 0, 0.12);
-  }
-  .side-status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-2);
-    font-size: 11px;
-  }
-  .side-meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 8px;
-    color: #555d62;
-    font: 8.5px/1 var(--font-technical);
-    letter-spacing: 0.65px;
-  }
-  .side-meta span:last-child::before { content: "· "; color: var(--signal); }
-
-  /* ---------- Main column / top bar ---------- */
-  .main-col {
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .topbar {
-    position: relative;
-    z-index: 4;
-    flex: none;
-    height: 72px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    padding: 0 22px;
-    background:
-      linear-gradient(90deg, rgba(255, 255, 255, 0.025), transparent 34%),
-      var(--ink-900);
-    border-bottom: 1px solid var(--ink-700);
-    box-shadow: 0 7px 20px rgba(0, 0, 0, 0.16);
-  }
-  .topbar::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    bottom: -1px;
-    width: 72px;
-    height: 2px;
-    background: var(--signal);
-  }
-  .topbar-left { min-width: 0; display: flex; align-items: center; gap: 15px; }
-  .archive-code {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 52px;
-    height: 38px;
-    flex: none;
-    border-right: 1px solid var(--ink-700);
-    color: #727a80;
-    font: 8px/1.1 var(--font-technical);
-    letter-spacing: 1.1px;
-  }
-  .archive-code strong { margin-top: 4px; color: var(--text-1); font-size: 13px; letter-spacing: 0.8px; }
-  .record-field { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  .record-label { color: #777e83; font: 8px/1 var(--font-technical); letter-spacing: 1.1px; }
-  .topbar .app-select { width: 258px; }
-  .topbar-right { display: flex; align-items: center; gap: 9px; flex: none; }
-
-  .bell-btn {
-    position: relative;
-    width: 38px;
-    height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 1px solid var(--ink-700);
-    border-radius: var(--radius-control);
-    background: var(--ink-850);
-    color: var(--text-2);
-    cursor: pointer;
-    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-  }
-  .bell-btn:hover { border-color: var(--ink-600); background: var(--ink-800); color: #fff; }
-  .bell-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-  .bell-btn.unread { color: var(--signal-hi); border-color: rgba(239, 100, 47, 0.55); }
-  .bell-badge {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--signal);
-    box-shadow: 0 0 0 2px var(--ink-850), 0 0 8px var(--signal-glow);
-  }
-
-  /* ---------- Field-paper workspace ---------- */
-  .content {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    padding: 24px 26px 42px;
-    background-color: var(--paper-1);
-    background-image:
-      linear-gradient(rgba(35, 38, 39, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(35, 38, 39, 0.045) 1px, transparent 1px),
-      radial-gradient(circle at 88% 5%, rgba(239, 100, 47, 0.09), transparent 27%);
-    background-size: 32px 32px, 32px 32px, auto;
-  }
-  .content::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-    display: none;
-  }  .content::before {
-    content: "";
-    position: fixed;
-    right: 28px;
-    top: 96px;
-    width: 84px;
-    height: 84px;
-    opacity: 0.18;
-    pointer-events: none;
-    background:
-      linear-gradient(var(--ink-900), var(--ink-900)) center / 1px 100% no-repeat,
-      linear-gradient(90deg, var(--ink-900), var(--ink-900)) center / 100% 1px no-repeat;
-    border: 1px solid var(--ink-900);
-    border-radius: 50%;
-  }
-  .view-panel { position: relative; z-index: 1; max-width: 1320px; margin: 0 auto; }
-
-  .section-kicker {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--text-3);
-    font: 8.5px/1 var(--font-technical);
-    letter-spacing: 1.35px;
-    text-transform: uppercase;
-  }
-  .section-index {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 23px;
-    height: 16px;
-    padding: 0 4px;
-    background: var(--signal);
-    color: #fff;
-    font: 700 8.5px/1 var(--font-technical);
-    letter-spacing: 0.8px;
-  }
-  .page-title {
-    margin: 7px 0 0;
-    color: var(--text-1);
-    font-family: var(--font-display);
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: 1.2px;
-  }
-  .page-desc {
-    margin: 7px 0 0;
-    color: var(--text-3);
-    font-size: 11.5px;
-    line-height: 1.5;
-    letter-spacing: 0.2px;
-  }
-
-  /* overview hero */
-  .overview-hero {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 28px;
-    min-height: 142px;
-    padding: 22px 24px;
-    overflow: hidden;
-    color: var(--text-1);
-    background:
-      linear-gradient(112deg, rgba(255, 255, 255, 0.045), transparent 40%),
-      var(--ink-900);
-    border-left: 3px solid var(--signal);
-    box-shadow: 0 12px 30px rgba(31, 31, 28, 0.18);
-  }
-  .overview-hero::before {
-    content: "";
-    position: absolute;
-    top: -24px;
-    right: 88px;
-    width: 170px;
-    height: 210px;
-    transform: skewX(-23deg);
-    background: repeating-linear-gradient(90deg, rgba(239, 100, 47, 0.105) 0 3px, transparent 3px 14px);
-    pointer-events: none;
-  }
-  .overview-hero::after {
-    content: "";
-    position: absolute;
-    right: 17px;
-    top: 16px;
-    width: 19px;
-    height: 19px;
-    border-top: 1px solid rgba(255, 255, 255, 0.31);
-    border-right: 1px solid rgba(255, 255, 255, 0.31);
-  }
-  .hero-copy,
-  .hero-side { position: relative; z-index: 1; }
-  .hero-copy .page-title { color: #fff; font-size: 34px; }
-  .hero-copy .page-desc { max-width: 450px; color: #9da2a5; }
-  .hero-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-end;
-    gap: 13px;
-  }
-  .quick-stats { display: flex; gap: 7px; }
-  .quick-stat {
-    min-width: 70px;
-    padding: 8px 10px 7px;
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    background: rgba(255, 255, 255, 0.045);
-  }
-  .quick-stat span { display: block; color: #858c91; font-size: 8.5px; letter-spacing: 0.5px; }
-  .quick-stat strong {
-    display: inline-block;
-    margin-top: 3px;
-    color: #fff;
-    font: 600 22px/1 var(--font-technical);
-    font-variant-numeric: tabular-nums;
-  }
-  .quick-stat small { margin-left: 5px; color: var(--signal-hi); font: 7.5px/1 var(--font-technical); letter-spacing: 0.7px; }
-  .display-mode-wrap { display: flex; align-items: center; gap: 8px; }
-  .display-mode-wrap > span { color: #626a6f; font: 7px/1 var(--font-technical); letter-spacing: 1px; }
-  .display-mode-switch { display: inline-flex; gap: 2px; padding: 2px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.13); border-radius: var(--radius-control); }
-  .display-mode-switch button { height: 24px; display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border: 0; border-radius: 1px; background: transparent; color: #8e9599; font: 9.5px/1 var(--font-ui); cursor: pointer; transition: background .16s ease, color .16s ease; }
-  .display-mode-switch button:hover { color: #fff; background: rgba(255,255,255,.06); }
-  .display-mode-switch button.active { color: #191c1e; background: #ede9df; }
-  .display-mode-switch button:focus-visible { outline: 1px solid var(--signal); outline-offset: 1px; }
-  /* section heading */
-  .section-bar {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 25px 0 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid rgba(31, 35, 37, 0.24);
-  }
-  .section-bar h3 {
-    margin: 5px 0 0;
-    color: var(--text-1);
-    font-size: 18px;
-    font-weight: 750;
-    letter-spacing: 0.6px;
-  }
-  .section-status {
-    color: var(--text-3);
-    font: 8.5px/1 var(--font-technical);
-    letter-spacing: 1px;
-    white-space: nowrap;
-  }
-  .section-status::before { content: "■"; margin-right: 6px; color: var(--signal); font-size: 7px; }
-  .section-actions { display: flex; align-items: center; gap: 11px; }
-  .row-collapse-btn {
-    height: 24px;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 0 7px;
-    border: 1px solid #aaa395;
-    border-radius: var(--radius-control);
-    background: rgba(246, 243, 235, 0.62);
-    color: #66645e;
-    font: 9px/1 var(--font-ui);
-    cursor: pointer;
-    transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
-  }
-  .row-collapse-btn:hover { color: #222529; border-color: #7f7a70; background: var(--paper-0); }
-  .row-collapse-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-  .row-collapse-icon { transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
-  .row-collapse-btn:not(.collapsed) .row-collapse-icon { transform: rotate(180deg); }
-  .section-bar--compact { margin-top: 22px; }
-  .analytics-mode { min-width: 0; }
-  .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
-  /* pool cards */
-  .pool-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: start;
-    gap: 14px;
-  }
-  .pool-grid--two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pool-card {
-    position: relative;
-    min-width: 0;
-    padding: 13px;
-    background: var(--paper-0);
-    border: 1px solid #b8b1a3;
-    border-top: 3px solid var(--ink-900);
-    box-shadow: var(--shadow-panel);
-  }
-  .pool-card::before {
-    content: "";
-    position: absolute;
-    top: -3px;
-    left: 14px;
-    width: 38px;
-    height: 3px;
-    background: var(--signal);
-  }
-  .pool-card::after {
-    content: "";
-    position: absolute;
-    right: 7px;
-    bottom: 7px;
-    width: 10px;
-    height: 10px;
-    border-right: 1px solid #bbb4a5;
-    border-bottom: 1px solid #bbb4a5;
-    pointer-events: none;
-  }
-  .pool-card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 9px;
-    margin-bottom: 9px;
-    border-bottom: 1px solid #d4cec1;
-  }
-  .pool-code { display: block; color: #8b877d; font: 7.5px/1 var(--font-technical); letter-spacing: 1px; }
-  .pool-name {
-    margin: 4px 0 0;
-    color: #171a1c;
-    font-size: 16px;
-    font-weight: 760;
-    line-height: 1.2;
-    letter-spacing: 0.5px;
-  }
-  .pool-type {
-    padding: 3px 5px 2px;
-    color: #6f6a60;
-    border: 1px solid #c2bbad;
-    font: 7.5px/1 var(--font-technical);
-    letter-spacing: 0.8px;
-  }
-  .custom-pools-block { animation: section-reveal 0.22s ease both; }
-
   /* ---------- Tools / systems ---------- */
   .tools-view { display: flex; flex-direction: column; gap: 0; }
   .tools-intro {
@@ -2468,7 +1735,7 @@
     justify-content: space-between;
     gap: 24px;
     padding: 2px 0 18px;
-    border-bottom: 1px solid rgba(31, 35, 37, 0.28);
+    border-bottom: 1px solid var(--paper-line);
   }
   .system-ready {
     display: flex;
@@ -2478,45 +1745,22 @@
     padding: 9px 12px;
     background: var(--paper-0);
     border: 1px solid var(--paper-line);
-    border-left: 2px solid var(--signal);
   }
   .system-ready div { display: flex; flex-direction: column; gap: 3px; }
   .system-ready strong { color: var(--text-1); font-size: 11.5px; font-weight: 650; }
-  .system-ready small { color: var(--text-3); font: 7.5px/1 var(--font-technical); letter-spacing: 1px; }
   .tools-grid {
-    counter-reset: toolcard;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
     margin-top: 16px;
   }
   .tool-card {
-    counter-increment: toolcard;
     position: relative;
     min-width: 0;
     padding: 18px 19px 16px;
     background: var(--paper-0);
-    border: 1px solid #b8b1a3;
-    border-top: 3px solid var(--ink-900);
+    border: 1px solid var(--paper-line);
     box-shadow: var(--shadow-panel);
-  }
-  .tool-card::before {
-    content: "";
-    position: absolute;
-    top: -3px;
-    left: 15px;
-    width: 46px;
-    height: 3px;
-    background: var(--signal);
-  }
-  .tool-card::after {
-    content: "SYS-0" counter(toolcard);
-    position: absolute;
-    top: 9px;
-    right: 12px;
-    color: #a09a8e;
-    font: 7.5px/1 var(--font-technical);
-    letter-spacing: 0.9px;
   }
   .tool-card:first-child,
   .tool-card:last-child { grid-column: 1 / -1; }
@@ -2572,7 +1816,7 @@
   .account-badge {
     flex: none;
     padding: 2px 6px;
-    border: 1px solid #b8b1a3;
+    border: 1px solid var(--paper-line);
     border-radius: 3px;
     color: #66645e;
     font: 9px/1 var(--font-ui);
@@ -2676,102 +1920,22 @@
     background: #fff;
     z-index: -1;
   }
-  .screenshot-container.is-analytics-share {
-    width: 1040px;
-    padding: 24px;
-    background:
-      linear-gradient(rgba(35, 38, 39, .045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(35, 38, 39, .045) 1px, transparent 1px),
-      #e9e5da;
-    background-size: 28px 28px;
-  }
-  .share-analytics-layout { width: 992px; }
-  .share-report-head {
-    position: relative;
-    margin-bottom: 16px;
-    padding: 18px 20px 16px;
-    color: #f2efe7;
-    background: #15191c;
-    border-left: 3px solid var(--signal);
-    overflow: hidden;
-  }
-  .share-report-head::after {
-    content: "";
-    position: absolute;
-    top: -18px;
-    right: 44px;
-    width: 140px;
-    height: 150px;
-    transform: skewX(-22deg);
-    background: repeating-linear-gradient(90deg, rgba(239,100,47,.1) 0 3px, transparent 3px 14px);
-  }
-  .share-report-brand { position: relative; z-index: 1; color: #8e969a; font: 8px/1 var(--font-technical); letter-spacing: 1.4px; }
-  .share-report-brand span { display: inline-block; margin-right: 6px; padding: 3px 5px; color: #fff; background: var(--signal); font-size: 9px; }
-  .share-report-title { position: relative; z-index: 1; margin-top: 8px; font-size: 26px; font-weight: 800; letter-spacing: 1px; }
-  .share-report-meta { position: relative; z-index: 1; display: flex; gap: 17px; margin-top: 8px; color: #9fa5a8; font-size: 9.5px; }
-  .share-report-meta span::before { content: "■"; margin-right: 5px; color: var(--signal); font-size: 6px; }
-  .share-analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-  .share-analytics-grid > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-    width: calc(50% - 7px);
-    justify-self: center;
-  }
-  .screenshot-pools-row { display: flex; gap: 16px; align-items: flex-start; }
-  .screenshot-pool-item {
-    min-width: 280px;
-    max-width: 320px;
-    flex: 1;
+  .screenshot-pools-row { display: flex; gap: 20px; align-items: flex-start; }
+  .screenshot-pool-item { flex: none; width: 320px; }
+  .screenshot-pool-title { font-size: 18px; margin: 0; }
+  .share-metrics {
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    background: #f5f7fa;
+    border-radius: 12px;
+    padding: 10px 0;
+    margin: 0 0 14px;
+    color: #60616a;
+    font-size: 12px;
+    text-align: center;
   }
-  .screenshot-pool-title {
-    margin-bottom: 8px;
-    color: #242629;
-    font-size: 18px;
-    font-weight: 700;
-  }
+  .share-metrics > div { flex: 1; }
+  .share-metrics strong { display: block; font-size: 18px; color: #1d1d1f; margin-top: 3px; }
 
-  /* ---------- Dialog content ---------- */
-  .app-dialog {
-    --text-1: #efede5;
-    --text-2: #b7b9b7;
-    --text-3: #81878b;
-    --border: #343a3e;
-    --border-strong: #485056;
-    --bg-panel: #191d21;
-    --bg-panel-soft: #22272c;
-    --bg-hover: rgba(255, 255, 255, 0.06);
-  }
-  .share-section-label {
-    display: block;
-    margin-bottom: 7px;
-    color: var(--text-3);
-    font: 8px/1 var(--font-technical);
-    letter-spacing: 1.1px;
-  }
-  .share-section-label--pools { margin-top: 16px; }
-  .share-style-section { margin-bottom: 2px; }
-  .share-style-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .share-style-option {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 10px 11px;
-    text-align: left;
-    color: var(--text-2);
-    background: var(--bg-panel-soft);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    transition: border-color .16s ease, background .16s ease, color .16s ease;
-  }
-  .share-style-option:hover { border-color: var(--border-strong); color: var(--text-1); }
-  .share-style-option.active { border-color: var(--signal); background: var(--signal-soft); color: var(--text-1); }
-  .share-style-option:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-  .share-style-option span { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .share-style-option strong { font-size: 11px; font-weight: 650; }
-  .share-style-option small { color: var(--text-3); font-size: 8.5px; }
   .share-pool-list { display: flex; flex-direction: column; gap: 8px; }
   .share-pool-list .app-check {
     width: 100%;
@@ -2783,7 +1947,7 @@
   .share-pool-empty { margin-left: 4px; color: var(--text-3); font-size: 10.5px; }
 
   .update-notice p { margin: 0 0 10px; color: var(--text-1); font-size: 12.5px; line-height: 1.75; }
-  .update-notice-error { color: #ef8d80 !important; }
+  .update-notice-error { color: #b42318 !important; }
   .update-notice-tip { color: var(--text-3) !important; font: 10px/1.6 var(--font-mono); word-break: break-all; }
 
   /* ---------- Announcement ---------- */
@@ -2877,10 +2041,7 @@
   .backtop-enter-active, .backtop-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
   .backtop-enter-from, .backtop-leave-to { opacity: 0; transform: translateY(8px); }
   /* ---------- Motion ---------- */
-  .mode-shift-enter-active,
-  .mode-shift-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
-  .mode-shift-enter-from { opacity: 0; transform: translateY(7px); }
-  .mode-shift-leave-to { opacity: 0; transform: translateY(-5px); }  .view-shift-enter-active,
+  .view-shift-enter-active,
   .view-shift-leave-active { transition: opacity 0.16s ease, transform 0.16s ease; }
   .view-shift-enter-from { opacity: 0; transform: translateY(7px); }
   .view-shift-leave-to { opacity: 0; transform: translateY(-4px); }
@@ -2889,21 +2050,4 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
-  @media (max-width: 1060px) {
-    .app-shell { grid-template-columns: 78px minmax(0, 1fr); }
-    .brand { justify-content: center; padding: 0; }
-    .brand-text, .nav-label, .nav-copy, .nav-index, .side-meta { display: none; }
-    .side-nav { padding: 14px 9px; }
-    .nav-item { justify-content: center; padding: 0; }
-    .nav-item::before { left: -9px; }
-    .side-footer { display: flex; justify-content: center; padding: 15px 0; }
-    .side-status span:last-child { display: none; }
-    .content { padding: 20px; }
-    .overview-hero { grid-template-columns: 1fr; }
-    .hero-side { align-items: flex-start; }
-    .pool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .pool-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .analytics-grid { grid-template-columns: 1fr; }
-    .community-grid { grid-template-columns: 1fr; }
-    .display-mode-wrap > span { display: none; }  }
 </style>

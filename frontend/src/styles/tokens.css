@@ -1,63 +1,49 @@
-/* ============================================================
-   GF2 Desktop design system
-   Direction: tactical operations console, field-paper cards,
-   signal orange, graphite hardware, technical typography.
-   ============================================================ */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --ink-1000: #111113;
+  --ink-950: #19191b;
+  --ink-900: #1d1d1f;
+  --ink-850: #262628;
+  --ink-800: #303033;
+  --ink-700: #424245;
+  --ink-600: #515154;
+  --ink-500: #6e6e73;
+  --paper-0: #fff;
+  --paper-1: #f5f5f7;
+  --paper-2: #efeff2;
+  --paper-3: #e5e5ea;
+  --paper-line: #dedee3;
 
-  /* Graphite hardware */
-  --ink-1000: #0b0d0f;
-  --ink-950: #101316;
-  --ink-900: #15191c;
-  --ink-850: #1b2024;
-  --ink-800: #23282d;
-  --ink-700: #30363b;
-  --ink-600: #464d52;
-  --ink-500: #697177;
+  --signal: #0071e3;
+  --signal-hi: #0066cc;
+  --signal-deep: #005bb9;
+  --signal-soft: rgba(0, 113, 227, 0.09);
+  --signal-glow: rgba(0, 113, 227, 0.2);
+  --cyan: #007e92;
+  --ok: #168448;
+  --bad: #c52c25;
+  --warning: #ac6500;
 
-  /* Field paper */
-  --paper-0: #f6f3eb;
-  --paper-1: #e9e5da;
-  --paper-2: #ded8ca;
-  --paper-3: #cec7b7;
-  --paper-line: #b9b2a3;
-
-  /* Signal & status */
-  --signal: #ef642f;
-  --signal-hi: #ff7e49;
-  --signal-deep: #b94318;
-  --signal-soft: rgba(239, 100, 47, 0.14);
-  --signal-glow: rgba(239, 100, 47, 0.34);
-  --cyan: #67d4cc;
-  --ok: #59b77a;
-  --bad: #d95143;
-  --warning: #d4a027;
-
-  /* Default context is dark hardware. Content panels override these. */
-  --text-1: #f0ede4;
-  --text-2: #b8b9b5;
-  --text-3: #80868b;
-  --border: #343a3f;
-  --border-strong: #4b5359;
-  --bg-panel: #191d21;
-  --bg-panel-soft: #22272c;
-  --bg-input: #14181b;
-  --bg-hover: rgba(255, 255, 255, 0.065);
-  --button-quiet-bg: #22272c;
-  --button-quiet-border: #3b4248;
-
-  --radius-panel: 3px;
-  --radius-control: 2px;
-  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.55), 0 10px 26px rgba(24, 25, 23, 0.12);
-  --shadow-dialog: 0 26px 80px rgba(0, 0, 0, 0.64);
-
-  --font-ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-  --font-display: "Bahnschrift Condensed", "Bahnschrift", "Microsoft YaHei UI", sans-serif;
-  --font-technical: "Bahnschrift", "Cascadia Mono", Consolas, monospace;
+  --text-1: var(--ink-900);
+  --text-2: var(--ink-600);
+  --text-3: var(--ink-500);
+  --border: var(--paper-line);
+  --border-strong: #b9b9bf;
+  --bg-panel: var(--paper-0);
+  --bg-panel-soft: var(--paper-1);
+  --bg-input: var(--paper-0);
+  --bg-hover: rgba(0, 0, 0, 0.045);
+  --button-quiet-bg: var(--paper-2);
+  --button-quiet-border: transparent;
+  --radius-panel: 16px;
+  --radius-control: 9px;
+  --shadow-panel: 0 2px 10px rgba(0, 0, 0, 0.045);
+  --shadow-dialog: 0 14px 48px rgba(0, 0, 0, 0.15);
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-display: var(--font-ui);
+  --font-technical: var(--font-ui);
   --font-mono: "Cascadia Mono", Consolas, monospace;
 }
-
 * { box-sizing: border-box; }
 
 html,
@@ -65,7 +51,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--ink-1000);
+  background: var(--bg-panel);
   color: var(--text-1);
   font-family: var(--font-ui);
   font-size: 14px;
@@ -82,30 +68,15 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #696b68 transparent;
+  scrollbar-color: #c1c1c6 transparent;
 }
 *::-webkit-scrollbar { width: 7px; height: 7px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb {
-  background: #777870;
+  background: #c1c1c6;
   border: 2px solid transparent;
   background-clip: padding-box;
   border-radius: 8px;
-}
-
-/* Light-paper workspace. UI primitives consume these contextual tokens. */
-.content {
-  --text-1: #171a1c;
-  --text-2: #505559;
-  --text-3: #7a7b76;
-  --border: var(--paper-line);
-  --border-strong: #989182;
-  --bg-panel: var(--paper-0);
-  --bg-panel-soft: #ede9df;
-  --bg-input: #f9f7f1;
-  --bg-hover: rgba(26, 30, 32, 0.065);
-  --button-quiet-bg: #1d2125;
-  --button-quiet-border: #1d2125;
 }
 
 /* Inputs */
@@ -136,9 +107,9 @@ body {
   border-radius: 50%;
   flex: none;
 }
-.app-dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(89, 183, 122, 0.14), 0 0 9px rgba(89, 183, 122, 0.55); }
-.app-dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(217, 81, 67, 0.14), 0 0 9px rgba(217, 81, 67, 0.48); }
-.app-dot.warn { background: var(--warning); box-shadow: 0 0 0 3px rgba(212, 160, 39, 0.14), 0 0 9px rgba(212, 160, 39, 0.48); }
+.app-dot.ok { background: var(--ok); }
+.app-dot.bad { background: var(--bad); }
+.app-dot.warn { background: var(--warning); }
 
 /* Loading indicator */
 .app-spinner {

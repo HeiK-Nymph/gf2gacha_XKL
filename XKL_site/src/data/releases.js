@@ -19,9 +19,9 @@ export const platforms = [
     fileName: 'gf2gacha_XKL.zip',
     downloadUrl: `${R2_BASE}/gf2gacha_XKL.zip`,
     versionUrl: `${R2_BASE}/version.json`,
-    version: '1.1.13',
-    size: 38344693,
-    sha256: 'a793e8dada8c53ca1d0518eb4be24d8cfb89389dcd6e755501db9537865fb6fd',
+    version: '1.1.14',
+    size: 38340310,
+    sha256: 'c124af8fbe5afa8734ec358c29e834cf53b3567adafa6862b7d60f7635f92ac6',
     summary: '内置代理抓一次游戏请求，之后反复重放。五个池子一起统计。',
     requirements: ['系统：Windows 10 / 11', '首次需装一次 mitmproxy 证书', '进一次「招募 · 访问详情」完成捕获'],
     steps: [

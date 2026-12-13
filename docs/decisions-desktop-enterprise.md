@@ -60,3 +60,56 @@
   - 钥匙导出 UI 在「工具」页：状态预览（捕获/渠道/过期时间）→ 生成导出钥匙（记录接口核验）→ 确认弹窗 → 复制。
 - `tools/verify_desktop_lifecycle.py` 的 toast 断言已从 `.el-message` 适配为自研 `.app-toast`；真窗口回归三场景（loading / early-close / fresh-data）全部通过。
 - 窗口仍为 1200×800 固定，缩放维持待定。
+
+## 第二轮：前端整体重写（2026-12-04）
+
+上一轮落地后实际观感与 D4 的「暗色底 + 暗金」并不一致，遗留问题在这次重写里一并解决。
+
+### 改了什么
+
+- **材质统一（修正 D4 落地偏差）**：旧实现是「深色外壳 + 浅色纸面卡池卡 + 深色统计卡」三套材质并存，
+  强调色用的是信号橙 `#ef642f` 而不是 D4 定的金。现在全应用一套暗色石墨四层表面
+  （canvas / panel / raised / overlay）+ 暗金 `#d9a441`，与安卓 / 小程序「暗金屏」对齐。
+- **字号下限 11px**：旧版大量 7.5px / 8.5px 技术标签，缩放后基本不可读。
+- **App.vue 2637 行拆开**：外壳 + `views/`（总览 / 工具 / 社区）+ `components/` + `composables/` + `ui/`。
+- **派生数据收成单一数据源**（`stores/poolStats.js`）：旧版 `App.vue` 的 `analyticsPools` /
+  `overviewStats` 与 `GachaItem` 各自展平排序统计一遍，主界面 5 个池卡 + 离屏分享容器 5 个池卡
+  = 同一份数据算 10 遍；现在全应用算一次共享。记录 store 改 `shallowRef`，避免几千条记录被深层代理。
+- **分享容器按需挂载**：以前常驻 5 个池卡只为预热图标；现在预热直接用派生数据算出的地址，
+  容器只在点「分享」后挂载。
+- **去掉无限循环的条形图条纹动画**（几百行同时重绘），改静态色条。
+
+### 新增能力
+
+- 捕获链路三步引导（代理 → 捕获 → 更新），未就绪时在总览顶部整块提示 —— 旧版要跳到工具页才知道为什么更新失败。
+- 卡池卡片：搜索五星名称、点击行查看获取时间 / 花费 / 歪、默认只渲染前 6 条 +「展开全部」。
+- 恢复「导出 / 导入记录」入口（README 一直写着，但上一轮 UI 里没有）。
+- 启动时自动恢复上次查看的记录（旧版每次开都要手动选一次）。
+- 全局快捷键 `Alt+1/2/3` 切视图、`Alt+U` 更新、`Alt+S` 分享、`Alt+R` 记录管理、`/` 搜索。
+- 分辨率适配：`auto-fit` 网格 + 容器查询，1024→2560 实测无横向溢出；≤1180px 侧栏收成图标条。
+
+### 后端契约（未改动，重写时逐条守住）
+
+`tools/verify_desktop_lifecycle.py` 与 `tools/verify_gacha_layout.py` 是硬约束，四个点不能破：
+
+1. `.screenshot-container` 必须在分享时存在且其中的 `<img>` 可见（后端用 `img.offsetParent` 过滤）；
+2. `window.html2canvas` 必须挂在全局；
+3. `.loading-overlay` 启动后必须消失；
+4. 启动完成时**恰好一条** `.app-toast.success`（文案含「正在使用最新五星数据」）—— toast 做了同类型同文案去重 + 4 条上限来保证。
+
+### 守卫补强
+
+- `test_frontend_refs.py` 原来只扫 `App.vue` + `components/`，且按**第一个** `</template>` 切分 ——
+  模板里的 `<template #footer>` 会让它把后半截模板当成脚本，那部分引用完全漏检。
+  现在：扫 `src` 下全部 `.vue`、取 `<script` 前最后一个 `</template>`、识别 props 键名与解构绑定、
+  先剥离字符串与注释（否则 CSS 选择器里的 `not(` 和 props 行尾注释会误判），
+  并新增「模板用到的组件标签必须已导入」检查 —— 漏 import 时 Vue 不报错，
+  只会把 `<AppDialog>` 当未知元素渲染出来（表现为弹窗内容飘在页面上、没有遮罩）。
+- 三个新检查都做过反向验证（注入回归 → 确认能报出来 → 还原）。
+
+### 验证口径
+
+`npm run build` / `npm run test` / `python test_frontend_refs.py` /
+`python tools/verify_gacha_layout.py` / `python tools/verify_desktop_lifecycle.py` 全绿；
+另用 playwright 在 1024×768、1280×800、1440×900、1920×1080、2560×1440 跑布局断言
+（无横向溢出、池卡等宽、指标卡不被拉伸、点击行能展开详情、无 <11px 正文）并截图人工复核。

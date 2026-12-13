@@ -71,9 +71,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 47px, rgba(255, 255, 255, 0.018) 47px 48px),
-    rgba(7, 9, 11, 0.72);
+  background: rgba(0, 0, 0, 0.27);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -86,28 +84,17 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--bg-panel);
   color: var(--text-1);
-  border: 1px solid var(--border-strong);
-  border-top: 3px solid var(--signal);
+  border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-dialog);
   outline: none;
-}
-.app-dialog::before {
-  content: "";
-  position: absolute;
-  top: -3px;
-  left: 22px;
-  width: 70px;
-  height: 3px;
-  background: var(--signal-hi);
 }
 .app-dialog-header { position: relative; flex: none; padding: 17px 20px 0; }
 .app-dialog-title {
   margin: 0;
   color: var(--text-1);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.6px;
 }
 .app-dialog-close {
   position: absolute;
@@ -132,7 +119,7 @@ onBeforeUnmount(() => {
   padding: 14px 20px 19px;
   overflow-y: auto;
   color: var(--text-1);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.75;
 }
 .app-dialog-footer {
@@ -142,7 +129,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 13px 20px 16px;
   border-top: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.16);
+  background: var(--bg-panel);
 }
 .app-dialog-fade-enter-active,
 .app-dialog-fade-leave-active { transition: opacity 0.16s ease; }

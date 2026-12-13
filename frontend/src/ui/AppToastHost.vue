@@ -38,25 +38,12 @@ const state = useToastState()
   overflow: hidden;
   color: var(--text-1);
   background: var(--bg-panel);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-dialog);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
-.app-toast::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--ink-500);
-}
-.app-toast.success::before { background: var(--ok); }
-.app-toast.error::before { background: var(--bad); }
-.app-toast.warning::before { background: var(--signal); }
-.app-toast.loading::before { background: var(--cyan); }
 .app-toast-sign {
   width: 6px;
   height: 6px;
@@ -64,9 +51,9 @@ const state = useToastState()
   flex: none;
   border-radius: 50%;
 }
-.app-toast-sign.success { background: var(--ok); box-shadow: 0 0 7px rgba(89, 183, 122, 0.55); }
-.app-toast-sign.error { background: var(--bad); box-shadow: 0 0 7px rgba(217, 81, 67, 0.55); }
-.app-toast-sign.warning { background: var(--signal); box-shadow: 0 0 7px var(--signal-glow); }
+.app-toast-sign.success { background: var(--ok); }
+.app-toast-sign.error { background: var(--bad); }
+.app-toast-sign.warning { background: var(--warning); }
 .app-toast-sign.info { background: var(--text-3); }
 .app-toast-text { word-break: break-word; }
 .app-toast-enter-active,

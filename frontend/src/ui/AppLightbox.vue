@@ -72,7 +72,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   justify-content: center;
   gap: 12px;
   padding: 42px;
-  background: rgba(6, 8, 10, 0.92);
+  background: rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(7px);
   -webkit-backdrop-filter: blur(7px);
 }
@@ -93,9 +93,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid #3d4449;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: #1d2226;
+  background: var(--bg-panel);
   color: var(--text-1);
   cursor: pointer;
 }
@@ -108,9 +108,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   justify-content: center;
   flex: none;
   padding: 0;
-  border: 1px solid #3d4449;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: #1d2226;
+  background: var(--bg-panel);
   color: var(--text-1);
   cursor: pointer;
 }
@@ -121,10 +121,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   left: 50%;
   padding: 5px 9px;
   transform: translateX(-50%);
-  color: #c3c5c2;
-  background: #1d2226;
-  border: 1px solid #3d4449;
-  font: 9px/1 var(--font-technical);
+  color: var(--text-1);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font: 12px/1 var(--font-technical);
   letter-spacing: 1px;
 }
 .app-lightbox-fade-enter-active,

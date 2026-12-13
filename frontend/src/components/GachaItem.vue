@@ -4,27 +4,24 @@
       <div class="gacha-summary">
         <span class="metric-label">累计抽数</span>
         <span class="metric-value">{{ totalDrawCount }}</span>
-        <span class="metric-unit">DRAWS</span>
         <span class="metric-note">当前垫 {{ currentPadCount }}</span>
       </div>
       <div class="gacha-summary">
         <span class="metric-label">五星记录</span>
         <span class="metric-value">{{ ssrTotal }}</span>
-        <span class="metric-unit">SSR</span>
         <span v-if="props.pool_type !== 'permanent'" class="metric-wai" :title="`歪出 ${waiCount} 个五星`">
           <small>歪出</small><strong>{{ waiCount }}</strong>
         </span>
-        <span v-else class="metric-note">常驻档案</span>
+        <span v-else class="metric-note">常驻池</span>
       </div>
     </div>
 
+    <slot name="summary" />
     <div class="gacha-body" :class="{ 'is-collapsed': props.collapsed }" :aria-hidden="props.collapsed">
       <div class="gacha-body-inner">
         <div v-if="totalDrawCount === 0" class="gacha-empty" aria-label="暂无抽卡记录">
-      <span class="empty-reticle" aria-hidden="true" />
-      <strong>暂无作战记录</strong>
-      <p>点击顶部「更新记录」同步最新抽卡档案。</p>
-      <span class="empty-code">AWAITING DATA // 00</span>
+      <strong>暂无抽卡记录</strong>
+      <p>点击「更新记录」同步。</p>
     </div>
 
     <template v-else>
@@ -34,6 +31,7 @@
           <span v-else class="grid-avatar-fallback">{{ isWeaponItem(item.item) ? '武' : item.name.slice(0, 1) }}</span>
         </div>
       </div>
+      <slot name="before-bars" />
       <div class="ssr-details">
         <div class="ssr-item pity-row tone-gold">
           <div class="record-avatar question-avatar" aria-label="当前垫抽">?</div>
@@ -42,7 +40,7 @@
             <div class="bar-fill" :style="{ width: progressWidth(currentPadCount) }"></div>
           </div>
           <span class="wai-tag wai-hidden" aria-hidden="true">歪</span>
-          <span class="ssr-name pity-name" :title="`已垫 ${currentPadCount} 抽`">已垫 {{ currentPadCount }} 抽</span>
+          <span class="ssr-name pity-name" :title="`已垫 ${currentPadCount} 抽`">当前垫抽</span>
         </div>
         <div v-for="item in ssrList" :key="`${item.drawTime}-${item.item}-${item.drawIndex}`" class="ssr-item" :class="progressTone(item.costDraws)">
           <div class="record-avatar" :title="item.name">
@@ -303,258 +301,34 @@ const ssrIntervals = computed(() => {
 </script>
 
 <style scoped>
-.gacha-item-container {
-  width: 100%;
-  color: #1a1d1f;
-  font-family: var(--font-ui);
-}
-
-.gacha-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin-bottom: 10px;
-  border: 1px solid #d1cabc;
-  background: #d1cabc;
-  transition: margin-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.gacha-item-container.is-collapsed .gacha-metrics { margin-bottom: 0; }
-.gacha-body {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  overflow: hidden;
-  transition:
-    grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.2s ease;
-  will-change: grid-template-rows, opacity;
-}
-.gacha-body.is-collapsed {
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-}
+.gacha-item-container { color: #1d1d1f; background: white; font-size: 14px; font-variant-numeric: tabular-nums; }
+.gacha-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 12px 0; }
+.gacha-summary { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+.metric-label { width: 100%; color: #68686e; }
+.gacha-summary { --count-size: 28px; }
+.metric-value { font-size: var(--count-size); font-weight: 650; letter-spacing: -.04em; }
+.metric-note, .metric-wai, .metric-wai small { font-size: 12px; color: #68686e; }
+.metric-wai strong { margin-left: 4px; font-size: calc(var(--count-size) * .75); color: #c3342e; }
+.gacha-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .2s ease; }
+.gacha-body.is-collapsed { grid-template-rows: 0fr; }
 .gacha-body-inner { min-height: 0; overflow: hidden; }
-.gacha-summary {
-  min-width: 0;
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  align-items: baseline;
-  column-gap: 5px;
-  padding: 8px 9px 7px;
-  background: #eeeadf;
-}
-.metric-label {
-  grid-column: 1 / -1;
-  margin-bottom: 2px;
-  color: #858075;
-  font-size: 8.5px;
-  letter-spacing: 0.4px;
-}
-.metric-value {
-  color: #171a1c;
-  font: 700 19px/1 var(--font-technical);
-  font-variant-numeric: tabular-nums;
-}
-.metric-unit { color: #9b5f42; font: 7px/1 var(--font-technical); letter-spacing: 0.7px; }
-.metric-wai {
-  justify-self: end;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 2px 5px 1px;
-  color: #a6372a;
-  background: rgba(216, 77, 62, 0.1);
-  border: 1px solid rgba(196, 62, 49, 0.34);
-  line-height: 1;
-  white-space: nowrap;
-}
-.metric-wai small { color: #9b5147; font-size: 8px; letter-spacing: 0.25px; }
-.metric-wai strong {
-  color: #b4382b;
-  font: 700 13px/1 var(--font-technical);
-  font-variant-numeric: tabular-nums;
-}
-.metric-note {
-  justify-self: end;
-  overflow: hidden;
-  color: #706b62;
-  font-size: 8.5px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.gacha-empty {
-  position: relative;
-  min-height: 232px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 24px 12px;
-  background:
-    linear-gradient(rgba(37, 40, 41, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(37, 40, 41, 0.035) 1px, transparent 1px),
-    #e5e0d5;
-  background-size: 18px 18px;
-  border: 1px solid #d1cabc;
-  text-align: center;
-}
-.gacha-empty::before,
-.gacha-empty::after {
-  content: "";
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: #a49e91;
-  border-style: solid;
-}
-.gacha-empty::before { left: 8px; top: 8px; border-width: 1px 0 0 1px; }
-.gacha-empty::after { right: 8px; bottom: 8px; border-width: 0 1px 1px 0; }
-.empty-reticle {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 12px;
-  border: 1px solid #8e8a80;
-  border-radius: 50%;
-}
-.empty-reticle::before,
-.empty-reticle::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  background: #8e8a80;
-  transform: translate(-50%, -50%);
-}
-.empty-reticle::before { width: 20px; height: 1px; }
-.empty-reticle::after { width: 1px; height: 20px; }
-.gacha-empty strong {
-  color: #343634;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-.gacha-empty p { margin: 6px 0 11px; color: #7c786f; font-size: 9.5px; line-height: 1.5; }
-.empty-code { color: #aaa497; font: 7.5px/1 var(--font-technical); letter-spacing: 1px; }
-
-.ssr-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  margin: 9px 0 11px;
-  padding: 7px;
-  background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 5px, transparent 5px 10px),
-    #202428;
-  border-left: 2px solid var(--signal);
-}
-.ssr-grid > div { min-width: 0; }
-.ssr-grid-avatar {
-  width: 100%;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: #34393d;
-  border: 1px solid #4d5357;
-}
-.ssr-grid-avatar img { width: 100%; height: 100%; object-fit: contain; }
-
-.ssr-details {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 2px;
-}
-.ssr-item {
-  display: grid;
-  grid-template-columns: 29px 28px minmax(0, 1fr) 18px 68px;
-  align-items: center;
-  gap: 5px;
-  min-height: 39px;
-  padding: 5px 7px;
-  background: #e9e5db;
-  border: 1px solid #c9c2b4;
-}
-.pity-row {
-  padding-left: 5px;
-  background-color: #e9e5db;
-  background-image: linear-gradient(90deg, rgba(212, 160, 39, 0.12), transparent 72%);
-  border-left: 3px solid #c69432;
-}
-.record-avatar {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: #ddd8cd;
-  border: 1px solid #c3bcae;
-}
-.record-avatar img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.avatar-fallback { color: #626761; font-size: 11px; }
-.question-avatar { color: #9b702e; font: 700 18px/1 var(--font-technical); }
-.draw-cost {
-  color: var(--draw-color);
-  font: 700 13px/1 var(--font-technical);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.draw-bar { min-width: 0; height: 17px; background: #d5cfc3; }
-.bar-fill {
-  height: 100%;
-  background-color: var(--bar-base);
-  background-image: linear-gradient(45deg,
-    var(--bar-light) 25%, var(--bar-base) 25%, var(--bar-base) 50%,
-    var(--bar-light) 50%, var(--bar-light) 75%, var(--bar-base) 75%);
-  background-size: 20px 20px;
-  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%);
-  animation: stripe-move 1.8s linear infinite;
-}
-@keyframes stripe-move { from { background-position: 0 0; } to { background-position: 20px 0; } }
-.tone-green { --bar-base: #3b9b6b; --bar-light: #64bb8e; --draw-color: #28734f; }
-.tone-yellow { --bar-base: #d2a02d; --bar-light: #e7c15f; --draw-color: #8c681a; }
-.tone-red { --bar-base: #c84a39; --bar-light: #df7060; --draw-color: #a32d25; }
-.tone-gold { --bar-base: #c69432; --bar-light: #e2bd64; --draw-color: #956a1c; }
-
-.wai-tag {
-  width: 18px;
-  padding: 2px 0;
-  color: #fff;
-  background: #d84d3e;
-  font-size: 9px;
-  line-height: 14px;
-  text-align: center;
-}
+.gacha-empty { padding: 36px 0; text-align: center; }
+.gacha-empty p { color: #68686e; margin: 8px 0 0; }
+.ssr-grid { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 16px; border-bottom: 1px solid #e8e8ed; margin-bottom: 10px; }
+.ssr-grid-avatar, .record-avatar { width: 32px; height: 32px; border-radius: 9px; background: #f5f5f7; display: grid; place-items: center; overflow: hidden; }
+.ssr-grid-avatar img, .record-avatar img { width: 100%; height: 100%; object-fit: contain; min-height: 0; min-width: 0; }
+.ssr-item { display: grid; grid-template-columns: 32px 28px minmax(0,1fr) 20px 26%; align-items: center; gap: 8px; padding: 5px 0; }
+.question-avatar { color: #0071e3; background: #eaf4ff; font-weight: 600; font-size: 18px; }
+.draw-cost { font-weight: 600; text-align: center; }
+.tone-green { --bar: #32b779; }
+.tone-yellow { --bar: #efa72c; }
+.tone-red { --bar: #f36a60; }
+.tone-gold { --bar: #0071e3; color: #0071e3; }
+.draw-bar { height: 8px; border-radius: 8px; background: #eef0f4; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: inherit; background: var(--bar); }
+.wai-tag { color: #c3342e; font-size: 12px; text-align: center; }
 .wai-hidden { visibility: hidden; }
-.ssr-name {
-  min-width: 0;
-  overflow: hidden;
-  color: #4d4f4c;
-  font-size: 10.5px;
-  line-height: 1.4;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.pity-name { color: #87621f; }
+.ssr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-share .ssr-name { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
-.is-share .draw-bar { background: #bcb4a5; box-shadow: inset 0 0 0 1px #9d9587; }
-.is-share .bar-fill { animation: none; background-position: 0 0; }
-.grid-avatar-fallback {
-  width: 100%;
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #d8d8d2;
-  background: #3c4246;
-  font-size: 11px;
-}
-
-@media (prefers-reduced-motion: reduce) { .bar-fill { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gacha-body { transition: none; } }
 </style>

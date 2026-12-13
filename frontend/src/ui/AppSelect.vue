@@ -128,17 +128,17 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside))
   background: var(--bg-input);
   color: var(--text-1);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: 13px;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
-.app-select-trigger:hover { border-color: var(--border-strong); background: #1a1f22; }
+.app-select-trigger:hover { border-color: var(--border-strong); background: var(--bg-panel-soft); }
 .app-select.open .app-select-trigger { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-soft); }
 .app-select-trigger:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--signal); }
 
-.app-select-value { min-width: 0; overflow: hidden; color: #ece9e0; white-space: nowrap; text-overflow: ellipsis; }
-.app-select-value.placeholder { color: #737a7f; }
-.app-select-caret { flex: none; color: #7d858a; transition: transform 0.16s ease, color 0.16s ease; }
+.app-select-value { min-width: 0; overflow: hidden; color: var(--text-1); white-space: nowrap; text-overflow: ellipsis; }
+.app-select-value.placeholder { color: var(--text-3); }
+.app-select-caret { flex: none; color: var(--text-3); transition: transform 0.16s ease, color 0.16s ease; }
 .app-select.open .app-select-caret { color: var(--signal-hi); transform: rotate(180deg); }
 
 .app-select-menu {
@@ -154,13 +154,14 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside))
   list-style: none;
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
-  border-top: 2px solid var(--signal);
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-dialog);
 }
 .app-select-option {
   padding: 9px 10px;
+  border-radius: 6px;
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 .app-select-option:hover,
