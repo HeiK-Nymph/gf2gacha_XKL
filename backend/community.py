@@ -269,6 +269,37 @@ def _topic_share(token: str, tid: int) -> dict:
     return _api("GET", f"/community/topic/share/{tid}", token=token, params={"id": tid})
 
 
+# 2026-12-15 新增每日任务「发布一个评论或者帖子」：固定发在官方集中水楼贴 228。
+# 表情必须取自 /community/emoji（id=36、「开心」）并以未转义的 <img class="emoji">
+# HTML 提交；服务端会存成自闭合 img，前端用 innerHTML 渲染成图片。发裸链接或
+# 转义文本只会显示成文字，不算社区表情。
+COMMENT_TOPIC_ID = 228
+COMMENT_EMOJI_URL = "https://community-cdn.exiliumgf.com/prod/emoji/开心.png"
+COMMENT_CONTENT = f'<p><img class="emoji" src="{COMMENT_EMOJI_URL}" alt="" data-href=""></p>'
+COMMENT_TASK_KEYWORDS = ("评论", "发帖")
+CODE_COMMENT_CAPTCHA = (1008, 20027)  # 官方前端收到这两个码会弹图形验证码
+
+
+def _topic_comment(token: str, tid: int, content: str) -> dict:
+    """在帖子下发一条评论（顶级评论 comment_id/comment_sub_id 均为 0）。
+
+    官方前端请求体固定带 code 字段（无验证码时为空串）。成功返回
+    {"Code":0,"Message":"发布成功","data":{}}，data 为空，落地靠任务列表复核。
+    """
+    return _api(
+        "POST",
+        "/community/comment/reply",
+        token=token,
+        body={
+            "topic_id": int(tid),
+            "content": content,
+            "comment_id": 0,
+            "comment_sub_id": 0,
+            "code": "",
+        },
+    )
+
+
 def _attempt(call, *args):
     """执行一次动作，返回 (结果, 错误)；单条失败不抛给上层，便于逐条跳过。"""
     try:
@@ -290,7 +321,7 @@ def _usable_topics(token: str) -> list[dict]:
 
 
 def complete_daily_tasks(token: str) -> dict:
-    """把今天的浏览/点赞/分享任务补齐（动作即计数，没有领取接口）。
+    """把今天的浏览/点赞/分享/发布评论任务补齐（动作即计数，没有领取接口）。
 
     防「进不存在的帖子」：帖子 ID 一律来自刚返回的列表，逐条 try 掉
     20005「帖子不存在或已删除」，单条失效只跳过、不拖垮整步。
@@ -362,6 +393,20 @@ def complete_daily_tasks(token: str) -> dict:
                 continue
             actions.append(f"分享帖子 {tid}")
             break
+
+    # 4) 发布评论（2026-12-15 新增每日任务「发布一个评论或者帖子」）
+    #    固定发在官方集中水楼贴 228：内容只带一张社区自带 emoji 的 <img>，
+    #    必须是 HTML 标签而非裸链接（前端用 innerHTML 渲染，裸链接只会显示文字）。
+    comment_left = sum(
+        left for name, left in need.items() if any(k in name for k in COMMENT_TASK_KEYWORDS)
+    )
+    if comment_left > 0:
+        _, exc = _attempt(_topic_comment, token, COMMENT_TOPIC_ID, COMMENT_CONTENT)
+        if exc is not None:
+            hint = "（社区要求图形验证码，请先在社区页面手动发布）" if exc.code in CODE_COMMENT_CAPTCHA else ""
+            skipped.append(f"评论 {COMMENT_TOPIC_ID}：{exc.message}{hint}")
+        else:
+            actions.append(f"评论帖子 {COMMENT_TOPIC_ID}")
 
     after = task_list(token)
     progress: dict[str, dict] = {}

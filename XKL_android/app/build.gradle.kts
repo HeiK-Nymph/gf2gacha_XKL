@@ -22,8 +22,8 @@ android {
         applicationId = "uk.gf2gacha.xkl"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "0.1.14"
+        versionCode = 23
+        versionName = "0.1.15"
         buildConfigField("String", "BILI_APP_KEY", "\"$biliAppKey\"")
         testInstrumentationRunner = "uk.gf2gacha.xkl.MiniProgramKeyInstrumentation"
         resourceConfigurations += listOf("zh", "en")

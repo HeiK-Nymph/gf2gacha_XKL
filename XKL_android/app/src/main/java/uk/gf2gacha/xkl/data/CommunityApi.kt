@@ -66,6 +66,16 @@ object CommunityApi {
     /** 与 PC 端一致：基原信息核 → 情报拼图 ×2 → 萨狄斯金 → 战场报告 → 解析图纸 */
     val EXCHANGE_PLAN: List<Pair<Int, Int>> = listOf(5 to 1, 1 to 2, 2 to 1, 3 to 1, 4 to 1)
 
+    // 2026-12-15 新增每日任务「发布一个评论或者帖子」：固定发在官方集中水楼贴 228。
+    // 表情必须取自 /community/emoji（id=36、「开心」）并以未转义的 <img class="emoji">
+    // HTML 提交；服务端会存成自闭合 img，前端用 innerHTML 渲染成图片。发裸链接或
+    // 转义文本只会显示成文字，不算社区表情。
+    private const val COMMENT_TOPIC_ID = 228L
+    private const val COMMENT_EMOJI_URL = "https://community-cdn.exiliumgf.com/prod/emoji/开心.png"
+    private val COMMENT_CONTENT =
+        "<p><img class=\"emoji\" src=\"$COMMENT_EMOJI_URL\" alt=\"\" data-href=\"\"></p>"
+    private val COMMENT_CAPTCHA_CODES = setOf(1008, 20027) // 官方前端收到这两个码会弹图形验证码
+
     fun jwtExp(token: String): Long = try {
         val part = token.split(".").getOrNull(1).orEmpty()
         val bytes = Base64.decode(part, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
@@ -237,12 +247,13 @@ object CommunityApi {
     }
 
     /**
-     * 每日任务：浏览 3 次 / 点赞 3 次 / 分享 1 次。
+     * 每日任务：浏览 3 次 / 点赞 3 次 / 分享 1 次 / 发布评论 1 次。
      *
      * 防错与复核（与 PC 端一致）：
      *  - 帖子 ID 只取刚返回的列表，过滤 status != 0；单条 20005 只跳过，不中断；
      *  - 点赞前查详情 is_like，点完再拉详情复核 is_like=true，否则记为未生效；
-     *  - 分享失败换下一篇；最后用任务 complete_count 的 before/after 判定是否真完成。
+     *  - 分享失败换下一篇；发布评论固定发帖子 228，失败只记跳过；
+     *  - 最后用任务 complete_count 的 before/after 判定是否真完成。
      */
     fun completeDailyTasks(token: CommunityToken): CommunityStep {
         val before = taskProgress(token)
@@ -317,6 +328,22 @@ object CommunityApi {
                 } catch (e: CommunityException) {
                     skipped += "分享 $tid：${e.message}"
                 }
+            }
+        }
+
+        // 4) 发布评论（2026-12-15 新增每日任务「发布一个评论或者帖子」）
+        //    固定发在官方集中水楼贴 228；内容只带一张社区自带 emoji 的 <img>，
+        //    必须是 HTML 标签而非裸链接（前端用 innerHTML 渲染，裸链接只会显示文字）。
+        val commentLeft = need.entries
+            .filter { entry -> listOf("评论", "发帖").any { it in entry.key } }
+            .sumOf { it.value }
+        if (commentLeft > 0) {
+            try {
+                commentReply(token, COMMENT_TOPIC_ID, COMMENT_CONTENT)
+                actions += "评论帖子 $COMMENT_TOPIC_ID"
+            } catch (e: CommunityException) {
+                val hint = if (e.code in COMMENT_CAPTCHA_CODES) "（社区要求图形验证码，请先在社区页面手动发布）" else ""
+                skipped += "评论 $COMMENT_TOPIC_ID：${e.message}$hint"
             }
         }
 
@@ -410,6 +437,18 @@ object CommunityApi {
 
     private fun topicShare(token: CommunityToken, tid: Long): JSONObject =
         call("GET", "/community/topic/share/$tid", token = token.token, query = "id=$tid")
+
+    /** 在帖子下发一条顶级评论（comment_id/comment_sub_id 均为 0，code 无验证码时为空串）。 */
+    private fun commentReply(token: CommunityToken, topicId: Long, content: String): JSONObject =
+        call(
+            "POST", "/community/comment/reply", token = token.token,
+            body = JSONObject()
+                .put("topic_id", topicId)
+                .put("content", content)
+                .put("comment_id", 0)
+                .put("comment_sub_id", 0)
+                .put("code", "")
+        )
 
     private fun exchange(token: CommunityToken, exchangeId: Int): JSONObject =
         call("POST", "/community/item/exchange", token = token.token, body = JSONObject().put("exchange_id", exchangeId))

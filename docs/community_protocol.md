@@ -39,6 +39,7 @@ GET https://gf2-bbs.exiliumgf.com/loading?token=<urlencode(游戏 access_token)>
 | GET | `/community/item/exchange_list` | – | `data.list[]`：`exchange_id`、`item_name`、`item_count`、`use_score`、`exchange_count`、`max_exchange_count`、`cycle`(day/month)、`start_time`、`end_time` |
 | POST | `/community/item/exchange` | `{"exchange_id": N}` | 成功 `data={}`；失败 `Code=30011`「兑换失败」 |
 | POST | `/community/member/info` | `{}` | `data.user.score`（积分）、`exp`、`level`、`game_uid`、`nick_name` |
+| POST | `/community/comment/reply` | `{"topic_id": N, "content": "<p><img class=\"emoji\" ...></p>", "comment_id": 0, "comment_sub_id": 0, "code": ""}` | 发评论/发帖任务动作，成功 `Message=发布成功`、`data={}`；`1008`/`20027` 需图形验证码，`20005` 帖子不存在 |
 | POST | `/login/game_skip` | `{"game_token": "..."}` | `data.account.token/uid/platform_id` |
 
 统一信封：`{"Code": 0, "Message": "OK", "data": ...}`，`Code != 0` 时 `Message` 是中文原因。
@@ -75,10 +76,15 @@ GET https://gf2-bbs.exiliumgf.com/loading?token=<urlencode(游戏 access_token)>
 
 | 分组 | 任务 | 奖励 | 次数 |
 | --- | --- | --- | --- |
+| daily_task | 每日签到 | 单次 +55 经验，完成 1 次后 +40 积分 | 1/日（2026-12-15 新增） |
+| daily_task | 发布一个评论或者帖子 | 单次 +15 经验，完成 1 次后 +40 积分 | 1/日（2026-12-15 新增） |
 | daily_task | 浏览帖子 | 单次 +15 经验，完成 3 次后 +40 积分 | 3/日 |
 | daily_task | 点赞帖子 | 单次 +10 经验，完成 3 次后 +40 积分 | 3/日 |
 | daily_task | 分享帖子 | 完成后 +5 经验 +40 积分 | 1/日 |
 | more_task | 设置个性签名 | 完成后 +20 经验 +40 积分 | 一次性 |
+| more_task | 设置个性昵称 | 完成后 +20 经验 +40 积分 | 一次性 |
+| more_task | 关注官方账号 | 完成后 +60 经验 +40 积分 | 3 次 |
+| more_task | 增加桌面快捷方式 | 完成后 +20 经验 +40 积分 | 一次性 |
 
 每项字段：`task_name`、`task_context`、`complete_count`、`max_complete_count`。**没有领取接口——动作即计数、达标即发奖**。
 
@@ -165,3 +171,43 @@ GET /community/topic/share/{tid}?id={tid}    # 分享（1 次）
 - `30011` 不区分「积分不足 / 次数用尽 / 商品下架」，实现时必须在本地预判并给出准确提示。
 - 社区 JWT 过期后的续期完全依赖游戏 access_token；只在游戏内登录、没跑过抓包的用户拿不到 access_token。
 - 同一账号重复调用 `common_sign_in` 是安全的（`30010`）；兑换必须先查列表，避免重复消耗积分。
+
+## 9. 2026-12-15 新增每日任务「发布一个评论或者帖子」
+
+**任务列表变化（2026-12-15 23:59 实测，uid 304467）**：`daily_task` 新增
+`发布一个评论或者帖子`（`单次+15经验，完成1次后+40积分`，`max_complete_count: 1`），
+并新增 `每日签到`；其余浏览/点赞/分享与 `more_task` 不变。**不需要发主帖**，评论即可计数。
+
+**接口（官方前端 bundle 逆向 + 2026-12-16 00:02 实测）**：
+
+```
+POST /community/comment/reply        Authorization: <社区 JWT>
+{"topic_id":228,"content":"<p><img class=\"emoji\" src=\"https://community-cdn.exiliumgf.com/prod/emoji/开心.png\" alt=\"\" data-href=\"\"></p>","comment_id":0,"comment_sub_id":0,"code":""}
+-> {"Code":0,"Message":"发布成功","data":{}}
+```
+
+- `topic_id=228` 是官方「《少女前线2：追放》集中水楼贴」（美玲，2024-06-03 起，2000+ 评论），
+  适合每天发一条水评论。
+- 顶级评论 `comment_id=0`、`comment_sub_id=0`；`code` 官方前端固定带空串（收到
+  `1008`/`20027` 会弹图形验证码，需要在社区页面手动过一次）。
+- **表情必须是 HTML `<img class="emoji">` 标签，不能发裸链接或转义文本**：
+  前端评论内容用 `innerHTML` 渲染，裸 URL / `&lt;img&gt;` 只会显示成文字。
+  `开心.png` 必须与 `GET /community/emoji` 返回的 `url_path` 完全一致
+  （实测 `classify_id=63`、`id=36`、`url_desc=开心`、`https://community-cdn.exiliumgf.com/prod/emoji/开心.png`，
+  GET 返回 `image/png` 200）。`<p>` 包裹是官方编辑器形态，服务端会规整成自闭合
+  `<img ... alt="" data-href=""/>`。
+- **落地复核**：`comment/reply` 的 `data` 为空，成功后重拉
+  `GET /community/task/get_current_task_list`，`发布一个评论或者帖子` 的 `complete_count`
+  0→1 即完成（实测同时 `score 819→859`（+40）、`exp 19500→19530`、帖子 `comment_num 2174→2175`）。
+  幂等判据同样是任务列表：`complete_count >= max_complete_count` 就不要再发评论。
+- 查自己刚发的评论：`POST /community/comment/user_own_list` body `{"page_num":1,"page_size":10}`
+  返回 `data.list[0]`（含 `comment_id`、`topic_id`、`content`、`create_time`）。
+  实测新评论 `comment_id=134112`、`floor_num=2122`，`content` 为
+  `<p><img class="emoji" src="https://community-cdn.exiliumgf.com/prod/emoji/开心.png" alt="" data-href=""/></p>`
+  （原始 `<img>` 标签，未转义）。
+- 查帖子最新评论：`POST /community/comment/list` body `{"topic_id":228,"sort":2}`
+  （`sort=1` 最早、`sort=2` 最新）；不要同时传 `last_id:0,only_author:0,hot_value:0`，
+  实测服务端会回 `Code=10000 invalid param`。
+- 实现（两端一致）：`complete_daily_tasks` 按任务名含「评论」/「发帖」判断缺口，
+  `>0` 才发一条评论到 228；失败（含验证码/20005）记入 `skipped` 不中断其他步骤，
+  最终仍以任务列表 before/after 的 `发布一个评论或者帖子` 进度判定是否完成。
