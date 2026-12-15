@@ -8709,5 +8709,260 @@
         "kind": "weapon"
       }
     ]
+  },
+  "312001": {
+    "type_id": 3,
+    "type_name": "人形UP卡池",
+    "name": "莉丝贝特",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 1090,
+        "name": "莉丝贝特",
+        "kind": "character"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 1038,
+        "name": "莉塔拉",
+        "kind": "character"
+      },
+      {
+        "id": 1036,
+        "name": "科谢尼娅",
+        "kind": "character"
+      }
+    ]
+  },
+  "313001": {
+    "type_id": 4,
+    "type_name": "武器UP卡池",
+    "name": "告死鸟",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 10903,
+        "name": "告死鸟",
+        "kind": "weapon"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 10902,
+        "name": "Kar98K",
+        "kind": "weapon"
+      },
+      {
+        "id": 10382,
+        "name": "加利尔轻机枪",
+        "kind": "weapon"
+      },
+      {
+        "id": 10362,
+        "name": "斯捷奇金",
+        "kind": "weapon"
+      }
+    ]
+  },
+  "314001": {
+    "type_id": 3,
+    "type_name": "人形UP卡池",
+    "name": "针",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 1085,
+        "name": "针",
+        "kind": "character"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 1001,
+        "name": "克罗丽科",
+        "kind": "character"
+      },
+      {
+        "id": 1008,
+        "name": "纳美西丝",
+        "kind": "character"
+      }
+    ]
+  },
+  "315001": {
+    "type_id": 4,
+    "type_name": "武器UP卡池",
+    "name": "天鹅之死",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 10853,
+        "name": "天鹅之死",
+        "kind": "weapon"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 10852,
+        "name": "挽歌",
+        "kind": "weapon"
+      },
+      {
+        "id": 11007,
+        "name": "野兔",
+        "kind": "weapon"
+      },
+      {
+        "id": 11014,
+        "name": "复仇女神",
+        "kind": "weapon"
+      }
+    ]
+  },
+  "316001": {
+    "type_id": 3,
+    "type_name": "人形UP卡池",
+    "name": "威玛西娜",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 1066,
+        "name": "威玛西娜",
+        "kind": "character"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 1001,
+        "name": "克罗丽科",
+        "kind": "character"
+      },
+      {
+        "id": 1008,
+        "name": "纳美西丝",
+        "kind": "character"
+      }
+    ]
+  },
+  "317001": {
+    "type_id": 4,
+    "type_name": "武器UP卡池",
+    "name": "6P71",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 10663,
+        "name": "6P71",
+        "kind": "weapon"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 10662,
+        "name": "卡拉什尼科夫突击步枪15",
+        "kind": "weapon"
+      },
+      {
+        "id": 11007,
+        "name": "野兔",
+        "kind": "weapon"
+      },
+      {
+        "id": 11014,
+        "name": "复仇女神",
+        "kind": "weapon"
+      }
+    ]
+  },
+  "318001": {
+    "type_id": 3,
+    "type_name": "人形UP卡池",
+    "name": "埃芙",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 1065,
+        "name": "埃芙",
+        "kind": "character"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 1001,
+        "name": "克罗丽科",
+        "kind": "character"
+      },
+      {
+        "id": 1008,
+        "name": "纳美西丝",
+        "kind": "character"
+      }
+    ]
+  },
+  "319001": {
+    "type_id": 4,
+    "type_name": "武器UP卡池",
+    "name": "6P33",
+    "start_time": 1797296400,
+    "end_time": 1799110799,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-01-05 08:59:59",
+    "up_5": [
+      {
+        "id": 10653,
+        "name": "6P33",
+        "kind": "weapon"
+      }
+    ],
+    "up_4": [
+      {
+        "id": 10652,
+        "name": "尼科诺夫突击步枪94",
+        "kind": "weapon"
+      },
+      {
+        "id": 11007,
+        "name": "野兔",
+        "kind": "weapon"
+      },
+      {
+        "id": 11014,
+        "name": "复仇女神",
+        "kind": "weapon"
+      }
+    ]
+  },
+  "322001": {
+    "type_id": 9,
+    "type_name": "皮肤卡池",
+    "name": "新装采购·第6期",
+    "start_time": 1797296400,
+    "end_time": 1829941199,
+    "start_time_text": "2026-12-15 09:00:00",
+    "end_time_text": "2027-12-28 04:59:59",
+    "up_5": [],
+    "up_4": []
   }
 }

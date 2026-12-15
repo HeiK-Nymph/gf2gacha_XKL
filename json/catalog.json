@@ -9188,6 +9188,14 @@
               "unit": "%"
             }
           ]
+        },
+        {
+          "id": "921066",
+          "name": "跃键·最强二代人形",
+          "category": "峰位键",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "skillId": "10660908",
+          "bonuses": []
         }
       ]
     },
@@ -12937,6 +12945,185 @@
             {
               "stat": "crit",
               "label": "暴击率",
+              "value": 3.0,
+              "unit": "%"
+            },
+            {
+              "stat": "powPercent",
+              "label": "攻击加成",
+              "value": 3.0,
+              "unit": "%"
+            },
+            {
+              "stat": "maxHpPercent",
+              "label": "生命加成",
+              "value": 3.0,
+              "unit": "%"
+            }
+          ]
+        }
+      ]
+    },
+    "1090": {
+      "id": "1090",
+      "type": "character",
+      "name": "莉丝贝特",
+      "rarity": 5,
+      "description": "稳重优雅的战术人形，全身散发着贵族的气质。一言一行都充满了高高在上的威压，尽管看着凛然而不可接近，但是其实深受大家的信赖。在格里芬解散后曾尝试利用“协议”的漏洞继续追随指挥官，却因此遭受处罚，若不是指挥官的营救甚至会被报废。充满愧疚的分别后她一直想要道歉，当重逢再次来临，她一定会对指挥官说出那句压在心底的话。",
+      "quote": "莉丝贝特，归队。请您安心，一切都和往常一样，我将继续陪伴在您的身边，为您扫除前行路上的阻碍。",
+      "weaponQuote": "让死亡随我漫步……",
+      "duty": "火力",
+      "weaponType": "狙击枪",
+      "model": "SST-05",
+      "weaponName": "Kar98K",
+      "organization": "国安局",
+      "voiceActors": {
+        "zh": "聂曦映",
+        "ja": "中惠光城"
+      },
+      "normalAttackSkillId": "10900101",
+      "grades": [
+        {
+          "id": "109001",
+          "rank": 0,
+          "label": "0阶",
+          "skillIds": [
+            "10900401",
+            "10900501",
+            "10900701",
+            "10900801"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109002",
+          "rank": 1,
+          "label": "第一阶层",
+          "skillIds": [
+            "10900802"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109003",
+          "rank": 2,
+          "label": "第二阶层",
+          "skillIds": [
+            "10900803"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109004",
+          "rank": 3,
+          "label": "第三阶层",
+          "skillIds": [
+            "10900402"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109005",
+          "rank": 4,
+          "label": "第四阶层",
+          "skillIds": [
+            "10900502"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109006",
+          "rank": 5,
+          "label": "第五阶层",
+          "skillIds": [
+            "10900702"
+          ],
+          "specialSkillIds": []
+        },
+        {
+          "id": "109007",
+          "rank": 6,
+          "label": "第六阶层",
+          "skillIds": [
+            "10900403"
+          ],
+          "specialSkillIds": []
+        }
+      ],
+      "talents": [
+        {
+          "id": "209001",
+          "name": "固键·分身诡计",
+          "category": "进阶键",
+          "description": "战斗开始时，若场上存在3个及以上使用狙击枪的友方人形，或存在3个及以上物理类友方人形，主动技能铁铸之心的选取范围增加3格。",
+          "skillId": "10900901",
+          "bonuses": []
+        },
+        {
+          "id": "209002",
+          "name": "固键·必然的重逢",
+          "category": "进阶键",
+          "description": "使用主动技能铁铸之心后或大回合开始时，若所有敌方单位处于黑森林内，则对其施加稳态失衡I与伤害降低II，持续1回合。",
+          "skillId": "10900902",
+          "bonuses": []
+        },
+        {
+          "id": "209003",
+          "name": "固键·黄昏下的独行",
+          "category": "进阶键",
+          "description": "回合结束时，对黑森林内的所有敌方目标施加移动降低II，持续1回合，冷却1回合。下回合回合结束时，若其处于黑森林内，对其施加移动失效，持续1回合，冷却1回合。",
+          "skillId": "10900903",
+          "bonuses": []
+        },
+        {
+          "id": "209004",
+          "name": "固键·非对称合约",
+          "category": "进阶键",
+          "description": "战斗开始时，在距离自身最远的2个周围半径3格内不存在全身掩体的使用狙击枪的友方人形和自身周围制造1个高台。每场战斗至多触发1次。",
+          "skillId": "10900904",
+          "bonuses": []
+        },
+        {
+          "id": "209005",
+          "name": "固键·不朽对局",
+          "category": "进阶键",
+          "description": "黑森林内敌方飞行单位受到的伤害提高改为处于黑森林内的敌方单位受到物理类友方人形的伤害提高10%。",
+          "skillId": "10900905",
+          "bonuses": []
+        },
+        {
+          "id": "209006",
+          "name": "固键·死亡的检索人",
+          "category": "进阶键",
+          "description": "普攻与主动技能造成精准伤害后，击退目标2格，将目标击退出黑森林后，若目标为普通怪物且当前生命值小于等于30%，或目标为精英怪物且当前生命值小于等于15%，则该目标立即死亡。",
+          "skillId": "10900906",
+          "bonuses": []
+        },
+        {
+          "id": "901090",
+          "name": "共键·政治艺术",
+          "category": "机制·衍生键",
+          "description": "造成伤害时，若场上存在3个及以上使用狙击枪的友方人形，造成的伤害提高10%。\n攻击加成+5%",
+          "skillId": "10900907",
+          "bonuses": [
+            {
+              "stat": "powPercent",
+              "label": "攻击加成",
+              "value": 5.0,
+              "unit": "%"
+            }
+          ]
+        },
+        {
+          "id": "911090",
+          "name": "契合键·血溶于铁",
+          "category": "契合键",
+          "description": "暴击伤害+3%；攻击加成+3%；生命加成+3%",
+          "skillId": null,
+          "bonuses": [
+            {
+              "stat": "critMult",
+              "label": "暴击伤害",
               "value": 3.0,
               "unit": "%"
             },
@@ -19507,6 +19694,123 @@
       "traitDescription": "主动技能造成精准电导伤害后，自身造成伤害提高3%，至多提高30%，持续1个大回合。",
       "imprintSkillId": "5108930",
       "imprintDescription": "对拥有电导类减益的目标造成伤害提高2.5%，对吉拉尔集团造成的伤害提高2.5%。"
+    },
+    "10901": {
+      "id": "10901",
+      "type": "weapon",
+      "name": "旧式Kar98K",
+      "rarity": 3,
+      "description": "从暗商处采购的廉价武器，膛线略有磨损，标尺也已模糊……建议只进行简单的战斗操作。",
+      "weaponType": "狙击枪",
+      "iconResource": "Weapon_Lisbeth_3",
+      "skillLevels": [
+        {
+          "level": 1,
+          "skillId": "5110091"
+        },
+        {
+          "level": 2,
+          "skillId": "5110092"
+        },
+        {
+          "level": 3,
+          "skillId": "5110093"
+        },
+        {
+          "level": 4,
+          "skillId": "5110094"
+        },
+        {
+          "level": 5,
+          "skillId": "5110095"
+        },
+        {
+          "level": 6,
+          "skillId": "5110096"
+        }
+      ],
+      "traitSkillId": null,
+      "traitDescription": "",
+      "imprintSkillId": null,
+      "imprintDescription": ""
+    },
+    "10902": {
+      "id": "10902",
+      "type": "weapon",
+      "name": "Kar98K",
+      "rarity": 4,
+      "description": "与莉丝贝特契合度高的枪械，根据莉丝贝特的战斗方式制作而来，枪身材质性能优越，足以应对目前绝大多数情况。",
+      "weaponType": "狙击枪",
+      "iconResource": "Weapon_Lisbeth_4",
+      "skillLevels": [
+        {
+          "level": 1,
+          "skillId": "5109021"
+        },
+        {
+          "level": 2,
+          "skillId": "5109022"
+        },
+        {
+          "level": 3,
+          "skillId": "5109023"
+        },
+        {
+          "level": 4,
+          "skillId": "5109024"
+        },
+        {
+          "level": 5,
+          "skillId": "5109025"
+        },
+        {
+          "level": 6,
+          "skillId": "5109026"
+        }
+      ],
+      "traitSkillId": "5109039",
+      "traitDescription": "造成伤害时若持有洞察，暴击伤害提高10%。",
+      "imprintSkillId": null,
+      "imprintDescription": ""
+    },
+    "10903": {
+      "id": "10903",
+      "type": "weapon",
+      "name": "告死鸟",
+      "rarity": 5,
+      "description": "莉丝贝特被配给的高性能步枪，每一颗子弹都会射在预期的位置，每一次装填都是在颂唱敌人的悼词。",
+      "weaponType": "狙击枪",
+      "iconResource": "Weapon_Lisbeth_5",
+      "skillLevels": [
+        {
+          "level": 1,
+          "skillId": "5109031"
+        },
+        {
+          "level": 2,
+          "skillId": "5109032"
+        },
+        {
+          "level": 3,
+          "skillId": "5109033"
+        },
+        {
+          "level": 4,
+          "skillId": "5109034"
+        },
+        {
+          "level": 5,
+          "skillId": "5109035"
+        },
+        {
+          "level": 6,
+          "skillId": "5109036"
+        }
+      ],
+      "traitSkillId": "5109039",
+      "traitDescription": "造成伤害时若持有洞察，暴击伤害提高10%。",
+      "imprintSkillId": "5109030",
+      "imprintDescription": "对持有防御类减益的目标造成伤害提高2.5%，对P.M.C.造成的伤害提高2.5%。"
     },
     "11007": {
       "id": "11007",
@@ -30424,6 +30728,202 @@
       "description": "主动技能造成精准电导伤害后，自身造成伤害提高3%，至多提高30%，持续1个大回合。",
       "upgradeDescription": "",
       "references": [],
+      "gradeDescriptions": []
+    },
+    "5109021": {
+      "id": "5109021",
+      "name": "凿刻者",
+      "level": 1,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高10%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109022": {
+      "id": "5109022",
+      "name": "凿刻者",
+      "level": 2,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高12%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109023": {
+      "id": "5109023",
+      "name": "凿刻者",
+      "level": 3,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高14%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109024": {
+      "id": "5109024",
+      "name": "凿刻者",
+      "level": 4,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高16%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109025": {
+      "id": "5109025",
+      "name": "凿刻者",
+      "level": 5,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高18%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109026": {
+      "id": "5109026",
+      "name": "凿刻者",
+      "level": 6,
+      "typeLabel": "",
+      "description": "使用普攻后，本回合和下回合造成的伤害提高20%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109030": {
+      "id": "5109030",
+      "name": "烙印技能-莉丝贝特",
+      "level": 1,
+      "typeLabel": "",
+      "description": "对持有防御类减益的目标造成伤害提高2.5%，对P.M.C.造成的伤害提高2.5%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "5109031": {
+      "id": "5109031",
+      "name": "垂眸的死神",
+      "level": 1,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高20%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109032": {
+      "id": "5109032",
+      "name": "垂眸的死神",
+      "level": 2,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高25%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109033": {
+      "id": "5109033",
+      "name": "垂眸的死神",
+      "level": 3,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高30%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109034": {
+      "id": "5109034",
+      "name": "垂眸的死神",
+      "level": 4,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高35%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109035": {
+      "id": "5109035",
+      "name": "垂眸的死神",
+      "level": 5,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高40%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109036": {
+      "id": "5109036",
+      "name": "垂眸的死神",
+      "level": 6,
+      "typeLabel": "",
+      "description": "主动攻击前，对所有使用狙击枪的友方人形施加洞察，持续2回合。造成的物理伤害提高45%。本回合使用制胜技能造成精准物理伤害后，释放普攻时，制胜技能的冷却时间减少1回合，每回合至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "5109039": {
+      "id": "5109039",
+      "name": "",
+      "level": null,
+      "typeLabel": "",
+      "description": "造成伤害时若持有洞察，暴击伤害提高10%。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
       "gradeDescriptions": []
     },
     "5110071": {
@@ -63540,6 +64040,138 @@
       "upgradeDescription": "",
       "references": [],
       "gradeDescriptions": []
+    },
+    "10660908": {
+      "id": "10660908",
+      "name": "跃键·最强二代人形",
+      "level": null,
+      "typeLabel": "",
+      "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "1066090821",
+          "name": "理性",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "10660701",
+          "name": "狼眼系统",
+          "variants": [
+            {
+              "gradeId": "106601",
+              "collection": "buffs",
+              "id": "10660701",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106602",
+              "collection": "buffs",
+              "id": "10660701",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106603",
+              "collection": "buffs",
+              "id": "10660701",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106604",
+              "collection": "buffs",
+              "id": "10660702",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106605",
+              "collection": "buffs",
+              "id": "10660702",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106606",
+              "collection": "buffs",
+              "id": "10660702",
+              "name": "狼眼系统"
+            },
+            {
+              "gradeId": "106607",
+              "collection": "buffs",
+              "id": "10660702",
+              "name": "狼眼系统"
+            }
+          ]
+        },
+        {
+          "index": 2,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        },
+        {
+          "index": 3,
+          "collection": "buffs",
+          "id": "1066090871",
+          "name": "断罪",
+          "variants": []
+        },
+        {
+          "index": 4,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        },
+        {
+          "index": 5,
+          "collection": "terms",
+          "id": "90109",
+          "name": "行动支援",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": [
+        {
+          "gradeId": "106601",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106602",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106603",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106604",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106605",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106606",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        },
+        {
+          "gradeId": "106607",
+          "description": "白獒之瞳的被动效果每选取1个敌方目标，自身获得1层理性；若该目标为首领单位，则根据选取目标数量上限，获得同等层数的理性。\n拥有狼眼系统时，使用主动技能造成伤害后，对目标进行1次锁定攻击，造成当前狼眼系统的锁定攻击效果，且不消耗狼眼系统的触发次数。\n进行行动支援后或使用制胜技能锐牙崩击后，自身获得1层断罪。",
+          "upgradeDescription": ""
+        }
+      ]
     },
     "10670101": {
       "id": "10670101",
@@ -96955,6 +97587,359 @@
       "references": [],
       "gradeDescriptions": []
     },
+    "10900101": {
+      "id": "10900101",
+      "name": "静默狙杀",
+      "level": 1,
+      "typeLabel": "普攻 / 精准",
+      "description": "选取周围半径9格内的1个敌方目标，对其造成80%攻击力的物理伤害。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900401": {
+      "id": "10900401",
+      "name": "凝眸一瞬",
+      "level": 1,
+      "typeLabel": "制胜 / 精准",
+      "description": "选取周围半径9格内的1个敌方目标，对其造成240%攻击力的物理伤害。对场上所有使用狙击枪的友方人形（不包含自身）施加连锁射击，持续2个大回合。\n触发连锁射击时，使用狙击枪的友方人形若初始攻击力低于莉丝贝特，其初始攻击力提高至与莉丝贝特相同。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900401",
+          "name": "连锁射击",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900402": {
+      "id": "10900402",
+      "name": "凝眸一瞬",
+      "level": 2,
+      "typeLabel": "制胜 / 精准",
+      "description": "选取周围半径9格内的1个敌方目标，对其造成300%攻击力的物理伤害。对场上所有使用狙击枪的友方人形（不包含自身）施加连锁射击，持续2个大回合。\n触发连锁射击时，使用狙击枪的友方人形若初始攻击力低于莉丝贝特，其初始攻击力提高至与莉丝贝特相同；该类人形每释放1次普攻，莉丝贝特获得1层火力网铺设。",
+      "upgradeDescription": "伤害系数提高至300%攻击力。\n连锁射击释放次数提高至2次。\n触发连锁射击时，使用狙击枪的友方人形每释放1次普攻，莉丝贝特获得1层火力网铺设。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900402",
+          "name": "连锁射击",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "109004223",
+          "name": "火力网铺设",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900403": {
+      "id": "10900403",
+      "name": "凝眸一瞬",
+      "level": 3,
+      "typeLabel": "制胜 / 精准",
+      "description": "选取周围半径9格内的1个敌方目标，对其造成300%攻击力的物理伤害。对场上所有使用狙击枪的友方人形（不包含自身）施加连锁射击，持续2个大回合。\n触发连锁射击时，使用狙击枪的友方人形若初始攻击力低于莉丝贝特，其初始攻击力提高至与莉丝贝特相同；该类人形每释放1次普攻，莉丝贝特获得1层火力网铺设；若所有持有连锁射击的该类人形都持有洞察，连锁射击造成的暴击伤害提高30%。",
+      "upgradeDescription": "触发连锁射击时，若所有持有连锁射击的使用狙击枪的友方人形都持有洞察，连锁射击造成的暴击伤害提高30%。\n连锁射击伤害系数提高至35%。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900403",
+          "name": "连锁射击",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "109004223",
+          "name": "火力网铺设",
+          "variants": []
+        },
+        {
+          "index": 2,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900501": {
+      "id": "10900501",
+      "name": "铁铸之心",
+      "level": 1,
+      "typeLabel": "主动 / 召唤 / 地格 /传送",
+      "description": "选取周围半径12格内的1个地格，召唤1个铁愿宏碑。莉丝贝特与铁愿宏碑之间制造1个矩形范围黑森林。\n若铁愿宏碑存在，选取地格时，则将铁愿宏碑传送至该地格；选取自身，则与铁愿宏碑交换位置。\n技能后获得指令追加。该技能每回合至多使用1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "10900521",
+          "name": "铁愿宏碑",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "terms",
+          "id": "10900501",
+          "name": "黑森林",
+          "variants": []
+        },
+        {
+          "index": 2,
+          "collection": "buffs",
+          "id": "502000",
+          "name": "指令追加",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900502": {
+      "id": "10900502",
+      "name": "铁铸之心",
+      "level": 2,
+      "typeLabel": "主动 / 召唤 / 地格 /传送",
+      "description": "选取周围半径12格内的1个地格，召唤1个铁愿宏碑。莉丝贝特与铁愿宏碑之间制造1个矩形范围黑森林。\n若铁愿宏碑存在，选取地格时，则将铁愿宏碑传送至该地格；选取自身，则与铁愿宏碑交换位置。\n大回合开始时，驱散黑森林内距离自身最远的3个敌方单位的1个增益效果。\n技能后获得指令追加。该技能每回合至多使用1次。",
+      "upgradeDescription": "黑森林内敌方单位受到使用狙击枪的友方人形的伤害提高增加至70%。\n大回合开始时，驱散黑森林内距离自身最远的3个敌方单位的1个增益效果。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "10900521",
+          "name": "铁愿宏碑",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "terms",
+          "id": "10900502",
+          "name": "黑森林",
+          "variants": []
+        },
+        {
+          "index": 2,
+          "collection": "buffs",
+          "id": "502000",
+          "name": "指令追加",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900701": {
+      "id": "10900701",
+      "name": "锁链射击",
+      "level": 1,
+      "typeLabel": "主动 / 精准 / 增益 / 减益",
+      "description": "自身获得洞察，持续2回合。选取周围半径9格内的1个敌方目标，对其造成140%攻击力的物理伤害并施加防御降低II，持续3回合。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "252201",
+          "name": "防御降低II",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900702": {
+      "id": "10900702",
+      "name": "锁链射击",
+      "level": 2,
+      "typeLabel": "主动 / 精准 / 增益 / 减益",
+      "description": "自身获得洞察，持续2回合。选取周围半径9格内的1个敌方目标，对其造成160%攻击力的物理伤害并施加防御降低II，持续3回合。若产生暴击，本回合内普攻造成的伤害提高50%，造成的暴击伤害提高20%。",
+      "upgradeDescription": "伤害系数提高至160%攻击力。若产生暴击，本回合内普攻造成的伤害提高50%，造成的暴击伤害提高20%。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "301502",
+          "name": "洞察",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "252201",
+          "name": "防御降低II",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900801": {
+      "id": "10900801",
+      "name": "枷锁之冠",
+      "level": 1,
+      "typeLabel": "被动 / 减益",
+      "description": "攻击黑森林内的敌方目标时，暴击率提高30%，造成的伤害提高30%，无视目标80%防御力。处于黑森林内的敌方单位受到普攻攻击时，对其施加1层死鸦丧鸣，且莉丝贝特获得2点导染指数。\n回合结束时，所有使用狙击枪的友方人形各选取自身周围半径9格内处于黑森林内距离自身最远的1个敌方目标，对其释放1次普攻，每回合每个人形至多触发1次。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900801",
+          "name": "死鸦丧鸣",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900802": {
+      "id": "10900802",
+      "name": "枷锁之冠",
+      "level": 2,
+      "typeLabel": "被动 / 减益",
+      "description": "攻击黑森林内的敌方目标时，暴击率提高30%，造成的伤害提高30%，无视目标80%防御力。处于黑森林内的敌方单位受到普攻攻击时，对其施加1层死鸦丧鸣，且莉丝贝特获得2点导染指数。\n回合结束时，所有使用狙击枪的友方人形各选取自身周围半径9格内处于黑森林内距离自身最远的1个敌方目标，对其释放1次普攻，每回合每个人形至多触发1次。莉丝贝特对黑森林内的敌方目标释放普攻后，若该目标死亡，则对自身周围半径9格内处于黑森林内距离自身最远的其他敌方目标释放1次普攻，每回合至多触发2次。",
+      "upgradeDescription": "死鸦丧鸣效果提升，不再被消耗，且对莉丝贝特所有伤害生效，受到莉丝贝特伤害时降低部分防御力。\n莉丝贝特对黑森林内的敌方单位释放普攻后，若该目标死亡，则对自身周围半径9格内处于黑森林内距离自身最远的其他敌方目标释放1次普攻，每回合至多触发2次。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900802",
+          "name": "死鸦丧鸣",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900803": {
+      "id": "10900803",
+      "name": "枷锁之冠",
+      "level": 3,
+      "typeLabel": "被动 / 减益",
+      "description": "攻击黑森林内的敌方目标时，暴击率提高30%，造成的伤害提高50%，造成的暴击伤害提高10%，无视目标80%防御力。处于黑森林内的敌方单位受到普攻攻击时，对其施加1层死鸦丧鸣，且莉丝贝特获得2点导染指数。\n回合结束时，所有使用狙击枪的友方人形各选取自身周围半径9格内处于黑森林内距离自身最远的1个敌方目标，对其释放1次普攻，每回合每个人形至多触发1次。莉丝贝特对黑森林内的敌方目标释放普攻后，若该目标死亡，则对自身周围半径9格内处于黑森林内距离自身最远的其他敌方目标释放1次普攻，每回合至多触发2次。\n使用主动技能锁链射击或制胜技能凝眸一瞬后，本回合普攻的基础伤害系数提高至与所用技能相同，优先提高至制胜技能的系数。",
+      "upgradeDescription": "死鸦丧鸣效果提升，每有1层该效果，普攻与主动技能的伤害系数提高5%。\n使用主动技能锁链射击或制胜技能凝眸一瞬后，本回合普攻的基础伤害系数提高至与所用技能相同，优先提高至制胜技能的系数。\n对处于黑森林内的敌方单位造成伤害时，造成的伤害提高增加至50%，造成的暴击伤害提高10%。",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "10900803",
+          "name": "死鸦丧鸣",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900901": {
+      "id": "10900901",
+      "name": "固键·分身诡计",
+      "level": null,
+      "typeLabel": "",
+      "description": "战斗开始时，若场上存在3个及以上使用狙击枪的友方人形，或存在3个及以上物理类友方人形，主动技能铁铸之心的选取范围增加3格。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900902": {
+      "id": "10900902",
+      "name": "固键·必然的重逢",
+      "level": null,
+      "typeLabel": "",
+      "description": "使用主动技能铁铸之心后或大回合开始时，若所有敌方单位处于黑森林内，则对其施加稳态失衡I与伤害降低II，持续1回合。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "262101",
+          "name": "稳态失衡I",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "255201",
+          "name": "伤害降低II",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900903": {
+      "id": "10900903",
+      "name": "固键·黄昏下的独行",
+      "level": null,
+      "typeLabel": "",
+      "description": "回合结束时，对黑森林内的所有敌方目标施加移动降低II，持续1回合，冷却1回合。下回合回合结束时，若其处于黑森林内，对其施加移动失效，持续1回合，冷却1回合。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "253201",
+          "name": "移动降低II",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "buffs",
+          "id": "300601",
+          "name": "移动失效",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900904": {
+      "id": "10900904",
+      "name": "固键·非对称合约",
+      "level": null,
+      "typeLabel": "",
+      "description": "战斗开始时，在距离自身最远的2个周围半径3格内不存在全身掩体的使用狙击枪的友方人形和自身周围制造1个高台。每场战斗至多触发1次。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900905": {
+      "id": "10900905",
+      "name": "固键·不朽对局",
+      "level": null,
+      "typeLabel": "",
+      "description": "黑森林内敌方飞行单位受到的伤害提高改为处于黑森林内的敌方单位受到物理类友方人形的伤害提高10%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900906": {
+      "id": "10900906",
+      "name": "固键·死亡的检索人",
+      "level": null,
+      "typeLabel": "",
+      "description": "普攻与主动技能造成精准伤害后，击退目标2格，将目标击退出黑森林后，若目标为普通怪物且当前生命值小于等于30%，或目标为精英怪物且当前生命值小于等于15%，则该目标立即死亡。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900907": {
+      "id": "10900907",
+      "name": "共键·政治艺术",
+      "level": null,
+      "typeLabel": "",
+      "description": "造成伤害时，若场上存在3个及以上使用狙击枪的友方人形，造成的伤害提高10%。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
     "107804011": {
       "id": "107804011",
       "name": "巡狩本能Ⅰ",
@@ -108955,6 +109940,90 @@
       "references": [],
       "gradeDescriptions": []
     },
+    "10900401": {
+      "id": "10900401",
+      "name": "连锁射击",
+      "level": null,
+      "typeLabel": "",
+      "description": "莉丝贝特普攻或主动技能造成精准伤害后，若目标在自身普攻射程内，所有持有该效果的友方单位对目标释放1次普攻，并最终由莉丝贝特对目标造成20%累积伤害的物理伤害与6点稳态伤害。每回合至多触发1次。该效果触发的攻击为锁定攻击。不可驱散。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900402": {
+      "id": "10900402",
+      "name": "连锁射击",
+      "level": null,
+      "typeLabel": "",
+      "description": "莉丝贝特普攻或主动技能造成精准伤害后，若目标在自身普攻射程内，所有持有该效果的友方单位对目标释放1次普攻，并最终由莉丝贝特对目标造成20%累积伤害的物理伤害与6点稳态伤害。每回合至多触发2次。该效果触发的攻击为锁定攻击。不可驱散。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900403": {
+      "id": "10900403",
+      "name": "连锁射击",
+      "level": null,
+      "typeLabel": "",
+      "description": "莉丝贝特普攻或主动技能造成精准伤害后，若目标在自身普攻射程内，所有持有该效果的友方单位对目标释放1次普攻，并最终由莉丝贝特对目标造成35%累积伤害的物理伤害与6点稳态伤害。每回合至多触发2次。该效果触发的攻击为锁定攻击。不可驱散。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900801": {
+      "id": "10900801",
+      "name": "死鸦丧鸣",
+      "level": null,
+      "typeLabel": "",
+      "description": "受到莉丝贝特主动技能锁链射击或制胜技能凝眸一瞬攻击时，消耗该效果，每有1层该效果，受到的暴击伤害提高2.5%，至多叠加10层。减益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900802": {
+      "id": "10900802",
+      "name": "死鸦丧鸣",
+      "level": null,
+      "typeLabel": "",
+      "description": "受到莉丝贝特造成的伤害时，每有1层该效果，受到的暴击伤害提高2.5%，防御力降低5%，至多叠加10层。减益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900803": {
+      "id": "10900803",
+      "name": "死鸦丧鸣",
+      "level": null,
+      "typeLabel": "",
+      "description": "受到莉丝贝特造成的伤害时，每有1层该效果，受到的暴击伤害提高2.5%，防御力降低5%，普攻与主动技能的伤害系数提高5%，至多叠加10层。减益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
     "71010121": {
       "id": "71010121",
       "name": "爆燃",
@@ -113481,6 +114550,26 @@
       ],
       "gradeDescriptions": []
     },
+    "109004223": {
+      "id": "109004223",
+      "name": "火力网铺设",
+      "level": null,
+      "typeLabel": "",
+      "description": "消耗该效果使主动技能锁链射击或制胜技能凝眸一瞬造成的伤害提高20%，至多叠加4层。增益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "109005316": {
+      "id": "109005316",
+      "name": "寸步难行",
+      "level": null,
+      "typeLabel": "",
+      "description": "无法通过移动离开黑森林。移动类减益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
     "1028090960": {
       "id": "1028090960",
       "name": "守望",
@@ -113766,6 +114855,41 @@
           "upgradeDescription": ""
         }
       ]
+    },
+    "1066090821": {
+      "id": "1066090821",
+      "name": "理性",
+      "level": null,
+      "typeLabel": "",
+      "description": "造成范围伤害时，若只命中1个敌方目标，则每有1层该效果，造成的伤害和暴击伤害提高10%，至多提高100%。增益不可驱散。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "1066090871": {
+      "id": "1066090871",
+      "name": "断罪",
+      "level": null,
+      "typeLabel": "",
+      "description": "每有1层该效果，锁定攻击、行动支援和制胜技能锐牙崩击的伤害系数提高30%，至多提高90%。不可驱散。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "terms",
+          "id": "90261",
+          "name": "锁定攻击",
+          "variants": []
+        },
+        {
+          "index": 1,
+          "collection": "terms",
+          "id": "90109",
+          "name": "行动支援",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
     },
     "1067070323": {
       "id": "1067070323",
@@ -117326,6 +118450,52 @@
       "level": null,
       "typeLabel": "",
       "description": "破坏者专用资源。上限至多6颗。",
+      "upgradeDescription": "",
+      "references": [],
+      "gradeDescriptions": []
+    },
+    "10900501": {
+      "id": "10900501",
+      "name": "黑森林",
+      "level": null,
+      "typeLabel": "",
+      "description": "该区域内的敌方单位受到伤害时，若攻击者为使用狙击枪的友方人形，则受到的伤害提高50%，飞行单位受到的伤害额外提高20%；获得寸步难行；不受迷雾地格保护。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "109005316",
+          "name": "寸步难行",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900502": {
+      "id": "10900502",
+      "name": "黑森林",
+      "level": null,
+      "typeLabel": "",
+      "description": "该区域内的敌方单位受到伤害时，若攻击者为使用狙击枪的友方人形，则受到的伤害提高70%，飞行单位受到的伤害额外提高20%；获得寸步难行，不受迷雾地格保护。",
+      "upgradeDescription": "",
+      "references": [
+        {
+          "index": 0,
+          "collection": "buffs",
+          "id": "109005316",
+          "name": "寸步难行",
+          "variants": []
+        }
+      ],
+      "gradeDescriptions": []
+    },
+    "10900521": {
+      "id": "10900521",
+      "name": "铁愿宏碑",
+      "level": null,
+      "typeLabel": "",
+      "description": "召唤物，占用地格。以自身和莉丝贝特各自所在的地格为对角，在该矩形范围内制造黑森林。",
       "upgradeDescription": "",
       "references": [],
       "gradeDescriptions": []
