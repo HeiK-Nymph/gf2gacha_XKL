@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -50,10 +51,18 @@ import uk.gf2gacha.xkl.data.AnnouncementCenter
 import uk.gf2gacha.xkl.data.GameChannel
 import uk.gf2gacha.xkl.data.SmsChallenge
 import uk.gf2gacha.xkl.data.AccountStore
+import uk.gf2gacha.xkl.data.ExchangeException
+import uk.gf2gacha.xkl.data.ExchangeKind
+import uk.gf2gacha.xkl.data.ExportKind
 import uk.gf2gacha.xkl.data.Gf2Api
 import uk.gf2gacha.xkl.data.Gf2Exception
+import uk.gf2gacha.xkl.data.GachaRecord
+import uk.gf2gacha.xkl.data.ItemNames
 import uk.gf2gacha.xkl.data.MiniProgramKey
+import uk.gf2gacha.xkl.data.ParsedExchange
 import uk.gf2gacha.xkl.data.PoolResult
+import uk.gf2gacha.xkl.data.RecordExchange
+import uk.gf2gacha.xkl.data.RecordImportOutcome
 import uk.gf2gacha.xkl.data.SsrHit
 import uk.gf2gacha.xkl.data.SsrTable
 import uk.gf2gacha.xkl.data.SmallPity
@@ -62,6 +71,8 @@ import uk.gf2gacha.xkl.data.UpdateChecker
 import uk.gf2gacha.xkl.share.ShareCard
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -109,6 +120,18 @@ class MainActivity : AppCompatActivity() {
     private var reauthDialog: AlertDialog? = null
     private var reauthBusy = false
     private enum class PendingAction { REFRESH, EXPORT }
+
+    /** 记录导入/导出：互斥执行，避免和刷新/分享/续登同时动界面 */
+    private var exchangeBusy = false
+    private var pendingImportKind: ExchangeKind? = null
+    private var pendingRecordExportKind: ExportKind? = null
+
+    private data class PreparedExport(
+        val fileName: String,
+        val kind: ExportKind,
+        val tempFile: File,
+        val count: Int
+    )
 
 
     // 五星行右侧「歪 + 名字」的固定槽位宽度，必须与 item_ssr_bar.xml 一致
@@ -168,6 +191,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.announcement_button).setOnClickListener { checkAnnouncements(manual = true) }
         findViewById<Button>(R.id.community_button).setOnClickListener { openCommunity() }
         findViewById<Button>(R.id.export_key_button).setOnClickListener { showExportKey() }
+        findViewById<Button>(R.id.records_button).setOnClickListener { showRecordExchange() }
 
         // 后台把五星表换成 R2 上的最新版，拿到后重算一次（表更新不用发版）
         lifecycleScope.launch {
@@ -187,6 +211,17 @@ class MainActivity : AppCompatActivity() {
             return
         }
         applyCurrentAccount()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT_FILE) {
+            val kind = pendingImportKind
+            pendingImportKind = null
+            if (resultCode == RESULT_OK && data?.data != null && kind != null) {
+                handleImportUri(kind, data.data!!)
+            }
+        }
     }
 
     private fun openLogin() {
@@ -243,8 +278,15 @@ class MainActivity : AppCompatActivity() {
         if (account.recordsUpdatedAt > 0) {
             parts.add("更新 " + timeFormat.format(Date(account.recordsUpdatedAt * 1000)))
         }
-        parts.add(if (account.token.isNotEmpty()) "凭证有效" else "凭证已过期")
+        parts.add(credentialStatus(account))
         uidView.text = parts.joinToString(" · ")
+    }
+
+    private fun credentialStatus(account: Account): String = when {
+        account.token.isNotEmpty() -> "凭证有效"
+        account.phone.isNotEmpty() || account.email.isNotEmpty() -> "凭证已过期"
+        account.hasRecords -> "仅导入记录"
+        else -> "凭证已过期"
     }
 
     private fun renderFromCache(account: Account) {
@@ -267,7 +309,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 刷新和导出共用续登流程，只有用户明确确认后才发验证码。 */
     private fun smartRefresh() {
-        if (loading || exportKeyJob?.isActive == true || reauthBusy || reauthDialog?.isShowing == true) return
+        if (loading || exchangeBusy || exportKeyJob?.isActive == true || reauthBusy || reauthDialog?.isShowing == true) return
         val account = store.current() ?: run { showAddAccountPrompt(); return }
         if (account.token.isNotEmpty()) {
             fetchAndCache(account)
@@ -277,7 +319,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun fetchAndCache(account: Account) {
-        if (loading) return
+        if (loading || exchangeBusy) return
         loading = true
         progress.visibility = View.VISIBLE
         if (results.isEmpty()) titleView.text = "正在查询…"
@@ -483,7 +525,7 @@ class MainActivity : AppCompatActivity() {
                 bits.add(account.channel.label)
                 if (account.phone.isNotEmpty()) bits.add(maskPhone(account.phone))
                 else if (account.email.isNotEmpty()) bits.add(maskEmail(account.email))
-                bits.add(if (account.token.isNotEmpty()) "凭证有效" else "凭证已过期")
+                bits.add(credentialStatus(account))
                 if (account.recordsUpdatedAt > 0) {
                     bits.add("更新 " + timeFormat.format(Date(account.recordsUpdatedAt * 1000)))
                 }
@@ -1029,7 +1071,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 点「导出到小程序」立刻核验凭证：过期就先续登，核验通过才弹说明框。 */
     private fun showExportKey() {
-        if (loading || exportKeyJob?.isActive == true || reauthBusy || reauthDialog?.isShowing == true) return
+        if (loading || exchangeBusy || exportKeyJob?.isActive == true || reauthBusy || reauthDialog?.isShowing == true) return
         val account = store.current() ?: run { showAddAccountPrompt(); return }
         if (account.token.isBlank()) {
             confirmReauthentication(account, PendingAction.EXPORT)
@@ -1125,6 +1167,389 @@ class MainActivity : AppCompatActivity() {
             // 凭据格式在核验时已经校验过；这里只可能是账号数据被外部改坏或系统拒绝写剪贴板。
             toast(getString(R.string.export_key_copy_failed))
         }
+    }
+
+    // ------------------------------------------------------- 记录导入 / 导出
+
+    private fun showRecordExchange() {
+        if (loading || exchangeBusy || exportKeyJob?.isActive == true || reauthBusy || reauthDialog?.isShowing == true) return
+        val view = layoutInflater.inflate(R.layout.dialog_record_exchange, null)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("记录导入 / 导出")
+            .setView(view)
+            .setNegativeButton("关闭", null)
+            .create()
+        view.findViewById<Button>(R.id.exchange_import_raw).setOnClickListener {
+            dialog.dismiss()
+            startImport(ExchangeKind.RAW_JSON)
+        }
+        view.findViewById<Button>(R.id.exchange_import_raw_reverse).setOnClickListener {
+            dialog.dismiss()
+            startImport(ExchangeKind.RAW_JSON_REVERSE)
+        }
+        view.findViewById<Button>(R.id.exchange_import_mcc).setOnClickListener {
+            dialog.dismiss()
+            startImport(ExchangeKind.MCC_EXCEL)
+        }
+        view.findViewById<Button>(R.id.exchange_import_ere_json).setOnClickListener {
+            dialog.dismiss()
+            startImport(ExchangeKind.ERE_JSON)
+        }
+        view.findViewById<Button>(R.id.exchange_import_ere_excel).setOnClickListener {
+            dialog.dismiss()
+            startImport(ExchangeKind.ERE_EXCEL)
+        }
+        view.findViewById<Button>(R.id.exchange_export_raw).setOnClickListener {
+            dialog.dismiss()
+            startExport(ExportKind.RAW_JSON)
+        }
+        view.findViewById<Button>(R.id.exchange_export_mcc).setOnClickListener {
+            dialog.dismiss()
+            startExport(ExportKind.MCC_EXCEL)
+        }
+        dialog.show()
+    }
+
+    private fun startImport(kind: ExchangeKind) {
+        if (exchangeBusy || loading) return
+        pendingImportKind = kind
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_IMPORT_FILE)
+        } catch (e: ActivityNotFoundException) {
+            pendingImportKind = null
+            toast("没有可用的文件选择器")
+        }
+    }
+
+    private fun displayNameOf(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        } catch (e: Exception) {
+            null
+        } ?: uri.lastPathSegment ?: "所选文件"
+    }
+
+    private fun copyUriToCache(uri: Uri): File {
+        val dir = File(cacheDir, "import")
+        if (!dir.exists() && !dir.mkdirs()) throw ExchangeException("无法创建临时目录")
+        val temp = File(dir, "import_${System.currentTimeMillis()}.tmp")
+        try {
+            val input = contentResolver.openInputStream(uri)
+                ?: throw ExchangeException("无法读取所选文件")
+            input.use { inp ->
+                FileOutputStream(temp).use { out -> copyStream(inp, out) }
+            }
+            return temp
+        } catch (e: ExchangeException) {
+            temp.delete()
+            throw e
+        } catch (e: Exception) {
+            temp.delete()
+            throw ExchangeException("读取所选文件失败：${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun handleImportUri(kind: ExchangeKind, uri: Uri) {
+        if (exchangeBusy) return
+        exchangeBusy = true
+        progress.visibility = View.VISIBLE
+        toast("${kind.label} 读取中...")
+        val displayName = displayNameOf(uri)
+        lifecycleScope.launch {
+            try {
+                val parsed = withContext(Dispatchers.IO) {
+                    val temp = copyUriToCache(uri)
+                    try {
+                        val names = ItemNames.get(applicationContext)
+                        RecordExchange.parse(kind, temp, names)
+                    } finally {
+                        temp.delete()
+                    }
+                }
+                showImportConfirm(parsed, displayName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ExchangeException) {
+                alertError("${kind.label} 读取失败", e.message ?: kind.label)
+            } catch (e: Exception) {
+                alertError("${kind.label} 读取失败", e.message ?: e.javaClass.simpleName)
+            } finally {
+                exchangeBusy = false
+                progress.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun showImportConfirm(parsed: ParsedExchange, displayName: String) {
+        val view = layoutInflater.inflate(R.layout.dialog_import_confirm, null)
+        val summary = view.findViewById<TextView>(R.id.import_summary)
+        val input = view.findViewById<EditText>(R.id.import_target_input)
+        val accountList = view.findViewById<LinearLayout>(R.id.import_account_list)
+
+        val lines = ArrayList<String>()
+        lines.add("文件：$displayName")
+        lines.add("${parsed.label} 共 ${parsed.total} 条")
+        val counts = parsed.counts.joinToString("、") { (pool, count) ->
+            "${RecordExchange.XKL_POOL_NAMES[pool] ?: "池 $pool"} $count 条"
+        }
+        if (counts.isNotEmpty()) lines.add(counts)
+        if (parsed.skipped.isNotEmpty()) lines.add("将跳过：${parsed.skippedText}")
+        if (parsed.hint.isNotEmpty()) lines.add(parsed.hint)
+        lines.add("导入会先备份现有记录，再按记录去重合并。")
+        summary.text = lines.joinToString("\n")
+
+        val accounts = store.accounts()
+        var selectedAccountKey: String? = null
+        val uidFromFile = parsed.uid
+        if (uidFromFile != null) {
+            input.setText(uidFromFile)
+            input.setSelection(input.text.length)
+            val matches = accounts.filter { it.uid == uidFromFile }
+            if (matches.size == 1) selectedAccountKey = matches[0].key
+        }
+        for (account in accounts) {
+            val button = layoutInflater.inflate(R.layout.item_import_account, accountList, false) as Button
+            val total = account.records.values.sumOf { it.size }
+            button.text = "${account.channel.label} · UID ${account.uid} · ${if (total == 0) "无记录" else "$total 条"}"
+            button.setOnClickListener {
+                selectedAccountKey = account.key
+                input.error = null
+                input.setText(account.uid)
+                input.setSelection(input.text.length)
+            }
+            accountList.addView(button)
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("确认导入")
+            .setView(view)
+            .setPositiveButton("导入", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val typed = input.text.toString().trim()
+            if (typed.isEmpty()) {
+                input.error = "请选择本地账号或输入游戏 UID"
+                return@setOnClickListener
+            }
+            var targetAccount = selectedAccountKey?.let { key -> accounts.firstOrNull { it.key == key } }
+            if (targetAccount != null && targetAccount.uid != typed) targetAccount = null
+            if (targetAccount == null) {
+                if (!Regex("^[0-9]{4,32}$").matches(typed)) {
+                    input.error = "UID 一般是 4-32 位数字，请确认后再导入"
+                    return@setOnClickListener
+                }
+                val matches = accounts.filter { it.uid == typed }
+                targetAccount = matches.firstOrNull { it.channel == GameChannel.OFFICIAL }
+                    ?: if (matches.size == 1) matches[0] else null
+            }
+            dialog.dismiss()
+            performImport(parsed, typed, targetAccount?.channel ?: GameChannel.OFFICIAL)
+        }
+    }
+
+    private fun performImport(parsed: ParsedExchange, targetUid: String, channel: GameChannel) {
+        if (exchangeBusy) return
+        exchangeBusy = true
+        progress.visibility = View.VISIBLE
+        toast("正在导入...")
+        lifecycleScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    store.importRecords(targetUid, channel, RecordExchange.newestFirstPools(parsed.supported))
+                }
+                refreshAfterImport()
+                showImportResult(parsed, outcome)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                alertError(parsed.label + " 导入失败", e.message ?: e.javaClass.simpleName)
+            } finally {
+                exchangeBusy = false
+                progress.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun refreshAfterImport() {
+        renderedUid = null
+        results.clear()
+        applyCurrentAccount()
+    }
+
+    private fun buildImportMessage(parsed: ParsedExchange, outcome: RecordImportOutcome): String {
+        val parts = RecordExchange.POOL_ORDER.mapNotNull { pool ->
+            val count = outcome.added[pool] ?: 0
+            if (count > 0) "${RecordExchange.XKL_POOL_NAMES[pool] ?: "池 $pool"} +$count" else null
+        }
+        val detail = if (parts.isEmpty()) "" else "（${parts.joinToString("、")}）"
+        val builder = StringBuilder()
+        builder.append("${parsed.label} 已导入到 UID ${outcome.uid}：新增 ${outcome.addedTotal} 条")
+        builder.append(detail)
+        if (parsed.skipped.isNotEmpty()) builder.append("；已跳过 ${parsed.skippedText}")
+        if (outcome.backupCreated) builder.append("；原记录已备份为 records.json.bak")
+        if (parsed.hint.isNotEmpty()) builder.append("\n${parsed.hint}")
+        if (outcome.createdAccount) builder.append("\n本地没有该账号凭证，已新建仅记录账号；刷新时需先登录。")
+        return builder.toString()
+    }
+
+    private fun showImportResult(parsed: ParsedExchange, outcome: RecordImportOutcome) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("导入完成")
+            .setMessage(buildImportMessage(parsed, outcome))
+            .setPositiveButton("知道了", null)
+            .show()
+    }
+
+    private fun startExport(kind: ExportKind) {
+        if (exchangeBusy || loading) return
+        val account = store.current() ?: run {
+            toast("请先添加账号或导入记录")
+            return
+        }
+        if (account.records.values.none { it.isNotEmpty() }) {
+            toast("当前账号还没有抽卡记录，请先刷新或导入")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingRecordExportKind = kind
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_STORAGE)
+            return
+        }
+        runExport(account, kind)
+    }
+
+    private fun runExport(account: Account, kind: ExportKind) {
+        val records = LinkedHashMap<Int, List<GachaRecord>>()
+        for ((pool, list) in account.records) records[pool] = list.toList()
+        val fileName = RecordExchange.exportFileName(kind, account.uid)
+        exchangeBusy = true
+        progress.visibility = View.VISIBLE
+        toast("${kind.label} 导出中...")
+        lifecycleScope.launch {
+            try {
+                val prepared = withContext(Dispatchers.IO) {
+                    val dir = File(cacheDir, "export")
+                    if (!dir.exists() && !dir.mkdirs()) throw ExchangeException("无法创建临时目录")
+                    val temp = File(dir, fileName)
+                    try {
+                        val count = when (kind) {
+                            ExportKind.RAW_JSON -> RecordExchange.exportRawJson(temp, records)
+                            ExportKind.MCC_EXCEL -> RecordExchange.exportMccExcel(
+                                temp, records, ItemNames.get(applicationContext)
+                            )
+                        }
+                        PreparedExport(fileName, kind, temp, count)
+                    } catch (e: Exception) {
+                        temp.delete()
+                        throw e
+                    }
+                }
+                try {
+                    withContext(Dispatchers.IO) { publishExportToDownloads(prepared) }
+                } finally {
+                    prepared.tempFile.delete()
+                }
+                showExportResult(prepared)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ExchangeException) {
+                alertError("${kind.label} 导出失败", e.message ?: kind.label)
+            } catch (e: Exception) {
+                alertError("${kind.label} 导出失败", e.message ?: e.javaClass.simpleName)
+            } finally {
+                exchangeBusy = false
+                progress.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun publishExportToDownloads(prepared: PreparedExport) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, prepared.fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, prepared.kind.mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/夏克里助手")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw ExchangeException("保存到下载目录失败：无法创建文件")
+            try {
+                val output = resolver.openOutputStream(target)
+                    ?: throw ExchangeException("保存到下载目录失败：无法写入文件")
+                output.use { out ->
+                    prepared.tempFile.inputStream().use { input -> copyStream(input, out) }
+                }
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(target, values, null, null)
+            } catch (e: Exception) {
+                try {
+                    resolver.delete(target, null, null)
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val root = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val dir = File(root, "夏克里助手")
+            if (!dir.exists() && !dir.mkdirs()) throw ExchangeException("无法创建下载目录")
+            val target = File(dir, prepared.fileName)
+            try {
+                FileOutputStream(target).use { out ->
+                    prepared.tempFile.inputStream().use { input -> copyStream(input, out) }
+                }
+            } catch (e: Exception) {
+                throw ExchangeException("保存到下载目录失败：${e.message ?: e.javaClass.simpleName}")
+            }
+            MediaScannerConnection.scanFile(this, arrayOf(target.absolutePath), arrayOf(prepared.kind.mimeType), null)
+        }
+    }
+
+    private fun showExportResult(prepared: PreparedExport) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("导出完成")
+            .setMessage(
+                "${prepared.kind.label} 已导出 ${prepared.count} 条\n" +
+                    "保存位置：文件 → 下载 → 夏克里助手\n" +
+                    "文件名：${prepared.fileName}"
+            )
+            .setPositiveButton("知道了", null)
+            .show()
+    }
+
+    private fun copyStream(input: InputStream, output: OutputStream) {
+        val buffer = ByteArray(16 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+        }
+    }
+
+    private fun alertError(title: String, message: String) {
+        if (isFinishing || isDestroyed) {
+            toast("$title：$message")
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("知道了", null)
+            .show()
     }
 
     // ---------------------------------------------------------------- 分享
@@ -1255,12 +1680,21 @@ class MainActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_STORAGE) {
             val bitmap = pendingSave
+            val pendingExport = pendingRecordExportKind
             pendingSave = null
-            if (bitmap == null) return
+            pendingRecordExportKind = null
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                saveToGallery(bitmap)
+                if (pendingExport != null) {
+                    startExport(pendingExport)
+                } else if (bitmap != null) {
+                    saveToGallery(bitmap)
+                }
             } else {
-                toast("没有存储权限，无法保存到相册")
+                if (pendingExport != null) {
+                    toast("没有存储权限，无法保存到下载目录")
+                } else if (bitmap != null) {
+                    toast("没有存储权限，无法保存到相册")
+                }
             }
         }
     }
@@ -1315,6 +1749,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val REQ_STORAGE = 1001
+        const val REQ_IMPORT_FILE = 1002
         const val MAX_ANNOUNCEMENT_IMAGES = 6
         val announcementTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
         val timeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())

@@ -27,6 +27,17 @@ class Account(val uid: String, val channel: GameChannel = GameChannel.OFFICIAL) 
     val hasRecords: Boolean get() = records.isNotEmpty()
 }
 
+/** 一次导入合并的结果：目标账号、新增条数与备份情况 */
+data class RecordImportOutcome(
+    val key: String,
+    val uid: String,
+    val createdAccount: Boolean,
+    val backupCreated: Boolean,
+    val added: Map<Int, Int>
+) {
+    val addedTotal: Int get() = added.values.sumOf { if (it > 0) it else 0 }
+}
+
 /**
  * 多账号本地存储。凭证与抽卡记录**分两个文件**：
  *  - files/accounts.json：当前账号 + 各账号 uid/渠道/手机号/邮箱/token（小、变更多、含敏感信息）
@@ -168,6 +179,10 @@ class AccountStore(context: Context) {
         credentialsDirty = true
         recordsDirty = true
         save()
+        try {
+            File(recordsFile.parentFile, "records.json.bak").delete()
+        } catch (_: Exception) {
+        }
         return true
     }
 
@@ -192,6 +207,61 @@ class AccountStore(context: Context) {
         account.records[poolType] = RecordMerge.merge(records, old)
         account.recordsUpdatedAt = System.currentTimeMillis() / 1000
         recordsDirty = true
+    }
+
+    /**
+     * 导入合并：把「新→旧」的逐池记录按 fakeId 合并进目标账号。
+     *
+     * - 本地没有该 UID 时新建「仅记录」账号（无 token/手机号），之后可直接查看统计；
+     * - 合并前若该账号已有记录，把整个 records.json 备份成 records.json.bak；
+     * - 导入后把该账号设为当前账号，返回各池新增条数供界面提示。
+     */
+    fun importRecords(
+        uid: String,
+        channel: GameChannel = GameChannel.OFFICIAL,
+        poolsNewestFirst: Map<Int, List<GachaRecord>>
+    ): RecordImportOutcome {
+        val key = channel.accountKey(uid)
+        val existing = items[key]
+        val account = existing ?: Account(uid, channel).also { items[key] = it }
+
+        var backupCreated = false
+        if (existing != null && recordsFile.isFile) {
+            backupCreated = try {
+                recordsFile.copyTo(File(recordsFile.parentFile, "records.json.bak"), overwrite = true)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        val before = HashMap<Int, Int>()
+        for (pool in poolsNewestFirst.keys) {
+            before[pool] = account.records[pool]?.size ?: 0
+        }
+        for ((pool, incoming) in poolsNewestFirst) {
+            if (incoming.isEmpty()) continue
+            val old = account.records[pool].orEmpty()
+            account.records[pool] = RecordMerge.merge(incoming, old)
+        }
+        account.recordsUpdatedAt = System.currentTimeMillis() / 1000
+
+        val added = LinkedHashMap<Int, Int>()
+        for (pool in poolsNewestFirst.keys) {
+            added[pool] = (account.records[pool]?.size ?: 0) - (before[pool] ?: 0)
+        }
+
+        currentUid = key
+        credentialsDirty = true
+        recordsDirty = true
+        save()
+        return RecordImportOutcome(
+            key = key,
+            uid = uid,
+            createdAccount = existing == null,
+            backupCreated = backupCreated,
+            added = added
+        )
     }
 
     // ---- 读写与序列化 ----

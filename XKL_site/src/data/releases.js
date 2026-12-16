@@ -39,9 +39,9 @@ export const platforms = [
     fileName: 'gf2gacha_XKL_android.apk',
     downloadUrl: `${R2_BASE}/gf2gacha_XKL_android.apk`,
     versionUrl: `${R2_BASE}/version_android.json`,
-    version: '0.1.15',
-    size: 9428014,
-    sha256: 'ce57e8a144b64cbcf50dec4874af02a266cb519a055b1e609d7ce24aa892a62e',
+    version: '0.1.16',
+    size: 9468614,
+    sha256: '5612cd63d6a1f114daa67d2114fdfbc03e390cf10a0e863a7b5fa78a7fe62b9c',
     summary: '只要一部安卓手机：不用电脑、不用 root、不用证书、不用 VPN。',
     requirements: ['系统：Android 7.0+，64位ARM设备', '官服 / B服 · 短信或账号密码登录', '无需 root / 证书 / VPN'],
     steps: [
