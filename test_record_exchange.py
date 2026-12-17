@@ -190,6 +190,18 @@ class ExchangeTests(unittest.TestCase):
         workbook.close()
         return target
 
+    def test_desktop_item_tables_are_sufficient(self):
+        tables = self.root / "json"
+        tables.mkdir()
+        self._write("json/ssr.json", {"SSR_character": {"12": "角色甲"}})
+        self._write("json/non_ssr.json", {"R_weapon": {"32": "武器乙", "33": "武器乙"}})
+        self._write("json/catalog.json", {"items": {
+            "12": {"type": "character", "name": "错误角色"},
+            "32": {"type": "weapon", "name": "错误武器"},
+        }})
+        self.assertEqual(rx.load_name_maps(self.root), ({"角色甲": 12}, {"武器乙": 32}))
+        self.assertEqual(rx.load_item_names(self.root), {12: "角色甲", 32: "武器乙", 33: "武器乙"})
+
     def test_import_ere_excel_resolves_names(self):
         character, weapon = rx.load_name_maps()
         name, item_id = next(iter(character.items()))

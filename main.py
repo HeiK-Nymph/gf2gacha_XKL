@@ -1,6 +1,15 @@
 import os
 import sys
 
+# Run from the launcher's temporary copy before loading desktop dependencies.
+if __name__ == "__main__" and sys.argv[1:2] == ["--update-worker"]:
+    if not os.environ.get("GF2XKL_APP_ROOT"):
+        raise SystemExit(2)
+    import updater
+    del sys.argv[1]
+    updater.run_worker()
+    raise SystemExit(0)
+
 # 看门狗由本程序以独立进程重新拉起。这里必须在导入 webview / mitmproxy 之前
 # 处理，保证即使 GUI 依赖损坏，主进程退出后也能恢复 Windows 代理设置。
 if len(sys.argv) >= 2 and sys.argv[1] == "--proxy-watchdog":
@@ -820,8 +829,7 @@ class GachaApp:
         elif kind == "ere_json":
             pools = record_exchange.read_ere_json(path)
         elif kind == "ere_excel":
-            character, weapon = record_exchange.load_name_maps()
-            pools = record_exchange.read_ere_excel(path, character, weapon)
+            pools = record_exchange.read_ere_excel(path)
         else:
             raise record_exchange.ExchangeError(f"未知的导入类型：{kind}")
         return pools
@@ -1039,8 +1047,7 @@ class GachaApp:
         if path is None:
             return {"status": "cancelled", "message": "已取消导入"}
         try:
-            character, weapon = record_exchange.load_name_maps()
-            pools = record_exchange.read_ere_excel(path, character, weapon)
+            pools = record_exchange.read_ere_excel(path)
         except record_exchange.ExchangeError as e:
             return {"status": "error", "message": f"EreExcel 读取失败：{e}"}
         except Exception as e:
@@ -1354,7 +1361,7 @@ class GachaApp:
             'import_mcc_excel', 'export_mcc_excel',
             'import_ere_json', 'import_ere_excel',
             'exchange_preview', 'exchange_import',
-            'install_cert', 'uninstall_cert', 'open_github', 'open_log_file',
+            'check_cert_status', 'install_cert', 'uninstall_cert', 'open_github', 'open_log_file',
             'prefetch_share_images', 'get_cached_images', 'copy_image_to_clipboard',
             'get_update_status', 'mark_update_ok', 'dismiss_update_status',
             'rollback_update', 'start_update',
@@ -2350,7 +2357,7 @@ class GachaApp:
         
         # 创建窗口
         self.window = webview.create_window(
-            title="夏克里助手",
+            title=WINDOW_TITLE,
             url=url,
             width=1200,
             height=800,
@@ -2400,7 +2407,64 @@ class GachaApp:
             import traceback
             traceback.print_exc()
 
+WINDOW_TITLE = "夏克里助手"
 _single_instance_mutex = None
+
+
+def _find_app_window(user32):
+    """仅匹配 WinForms 主窗口，跳过同名资源管理器标签页和浏览器。"""
+    import ctypes
+    from ctypes import wintypes
+
+    callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = (callback, wintypes.LPARAM)
+    user32.GetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+    user32.GetClassNameW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
+    user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+    text = ctypes.create_unicode_buffer(256)
+    found = None
+
+    @callback
+    def visit(hwnd, _):
+        nonlocal found
+        if user32.IsWindowVisible(hwnd) and user32.GetWindowTextW(hwnd, text, len(text)):
+            if text.value == WINDOW_TITLE and user32.GetClassNameW(hwnd, text, len(text)):
+                if text.value.startswith("WindowsForms"):
+                    found = hwnd
+                    return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return found
+
+
+def activate_existing_window():
+    """重复启动时等待首个窗口创建，保留正常或最大化状态。"""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.IsIconic.argtypes = (wintypes.HWND,)
+    user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+    user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        hwnd = _find_app_window(user32)
+        if hwnd:
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            if user32.SetForegroundWindow(hwnd):
+                return True
+            # Windows 限制抢占输入焦点时，仍将窗口提到普通窗口最上层。
+            user32.SetWindowPos.argtypes = (
+                wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                ctypes.c_int, ctypes.c_int, wintypes.UINT,
+            )
+            return bool(user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0013))  # NOSIZE | NOMOVE | NOACTIVATE
+        time.sleep(0.1)
+    return False
 
 
 def check_single_instance():
@@ -2426,6 +2490,8 @@ def check_single_instance():
             import ctypes
 
             kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CreateMutexW.restype = ctypes.c_void_p
+            kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
             handle = kernel32.CreateMutexW(None, False, "gf2gacha_XKL_single_instance")
             last_error = ctypes.get_last_error()
             if handle:
@@ -2465,15 +2531,10 @@ def check_single_instance():
         return True
 
 if __name__ == "__main__":
-    _init_logging()
-
-    # 检查单实例
     if not check_single_instance():
-        print("[ERROR] 程序已在运行，请勿重复打开！")
-        import ctypes
-        # 显示错误提示
-        ctypes.windll.user32.MessageBoxW(0, "程序已在运行，请勿重复打开！", "错误", 0)
-        sys.exit(1)
+        activate_existing_window()
+        sys.exit(0)
 
+    _init_logging()
     app = GachaApp()
     app.run()

@@ -16,6 +16,19 @@ class StartupTests(unittest.TestCase):
         with patch.object(main.GachaApp, '_cleanup_old_updater'):
             self.app = main.GachaApp()
 
+    @unittest.skipUnless(main.os.name == "nt", "Windows foreground activation")
+    def test_second_launch_restores_only_minimized_windows(self):
+        user32 = Mock()
+        user32.IsIconic.side_effect = [True, False]
+        user32.SetForegroundWindow.side_effect = [True, False]
+        with patch("ctypes.WinDLL", return_value=user32), patch("time.sleep"), \
+                patch.object(main, "_find_app_window", side_effect=[None, 123, 123]):
+            self.assertTrue(main.activate_existing_window())
+            self.assertTrue(main.activate_existing_window())
+        user32.ShowWindow.assert_called_once_with(123, 9)
+        self.assertEqual(user32.SetForegroundWindow.call_count, 2)
+        user32.SetWindowPos.assert_called_once_with(123, 0, 0, 0, 0, 0, 0x0013)
+
     def test_bridge_exposes_methods_without_traversing_native_window(self):
         import webview.util as util
         touched = []
@@ -45,6 +58,7 @@ class StartupTests(unittest.TestCase):
         self.assertFalse(touched)
         self.assertTrue(callable(window._js_api.get_startup_ssr_data))
         self.assertTrue(callable(window._js_api.get_announcement))
+        self.assertTrue(callable(window._js_api.check_cert_status))
         self.assertTrue(callable(window._js_api.mark_announcement_seen))
         self.assertFalse(hasattr(window._js_api, 'window'))
 

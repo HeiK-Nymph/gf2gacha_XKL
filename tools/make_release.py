@@ -82,6 +82,11 @@ def check_payload(source: Path, version: str):
     internal = source / "_internal"
     if not (internal / "frontend" / "dist" / "index.html").exists():
         problems.append("缺少 _internal/frontend/dist/index.html —— 前端没构建（先 cd frontend && npm run build）")
+    if (internal / "json/catalog.json").exists():
+        problems.append("PC 包不应包含小程序图鉴 json/catalog.json，请重新构建")
+    for table in ("ssr.json", "non_ssr.json"):
+        if not (internal / "json" / table).is_file():
+            problems.append(f"缺少记录互导所需的 json/{table}")
     backend_dir = internal / "backend"
     if not backend_dir.is_dir() or not list(backend_dir.glob("*.py")):
         problems.append("缺少 _internal/backend/*.py")

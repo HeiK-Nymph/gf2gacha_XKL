@@ -89,7 +89,7 @@ def _make_options(port: int, cert_dir):
     allow = _allow_host_patterns()
     try:
         return options.Options(
-            listen_port=port,
+            listen_host="127.0.0.1", listen_port=port,
             ssl_insecure=True,
             confdir=str(cert_dir),
             allow_hosts=allow,
@@ -98,13 +98,13 @@ def _make_options(port: int, cert_dir):
         print(f"[WARN] allow_hosts 设置失败({exc})，退回仅自定义证书目录")
         try:
             return options.Options(
-                listen_port=port,
+                listen_host="127.0.0.1", listen_port=port,
                 ssl_insecure=True,
                 confdir=str(cert_dir),
             )
         except Exception as exc2:
             print(f"[WARN] 自定义证书目录设置失败({exc2})，回退默认配置（TLS 拦截可能失败）")
-            return options.Options(listen_port=port, ssl_insecure=True)
+            return options.Options(listen_host="127.0.0.1", listen_port=port, ssl_insecure=True)
 
 
 def _certificate_is_trusted() -> bool:

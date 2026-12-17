@@ -392,71 +392,36 @@ def read_ere_json_account(path):
     return None
 
 
-def load_name_maps(base_dir=None):
-    """建 name -> itemId 反查表（EreExcel 导入用）
-
-    优先用 `json/catalog.json`（70 个角色 + 203 件武器，带 type/稀有度，覆盖最全），
-    缺失时退回 `json/ssr.json` + `json/non_ssr.json`。
-    """
+def _item_rows(base_dir):
+    """从桌面端的两张稀有度表读取类别、ID 和名称。"""
     root = Path(base_dir) if base_dir else Path(__file__).resolve().parent.parent
-    character, weapon = {}, {}
-
-    catalog_path = root / "json" / "catalog.json"
-    if catalog_path.is_file():
-        try:
-            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            catalog = {}
-        for key, item in (catalog.get("items") or {}).items():
-            if not isinstance(item, dict):
-                continue
-            name = str(item.get("name") or "").strip()
-            if not name:
-                continue
-            item_type = item.get("type")
-            if item_type == "character":
-                target = character
-            elif item_type == "weapon":
-                target = weapon
-            else:
-                continue
-            try:
-                target.setdefault(name, int(item.get("id") or key))
-            except (TypeError, ValueError):
-                continue
-        if character and weapon:
-            return character, weapon
-
     for filename, tables in (
-        ("json/ssr.json", (("SSR_character", character), ("SSR_weapon", weapon))),
-        ("json/non_ssr.json", (("SR_character", character), ("SR_weapon", weapon), ("R_weapon", weapon))),
+        ("ssr.json", ("SSR_character", "SSR_weapon")),
+        ("non_ssr.json", ("SR_character", "SR_weapon", "R_weapon")),
     ):
-        file_path = root / filename
-        if not file_path.is_file():
-            continue
         try:
-            data = json.loads(file_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        for table_name, target in tables:
-            for item_id, name in (data.get(table_name) or {}).items():
-                if not name:
-                    continue
-                try:
-                    target.setdefault(str(name).strip(), int(item_id))
-                except (TypeError, ValueError):
-                    continue
+            data = json.loads((root / "json" / filename).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ExchangeError(f"无法读取道具表 {filename}：{exc}") from exc
+        for table in tables:
+            for key, value in (data.get(table) or {}).items():
+                name = str(value or "").strip()
+                if name and key.isdecimal():
+                    yield table.endswith("_character"), int(key), name
+
+
+def load_name_maps(base_dir=None):
+    """EreExcel 导入按类别和名称反查 ID。"""
+    character, weapon = {}, {}
+    for is_character, item_id, name in _item_rows(base_dir):
+        target = character if is_character else weapon
+        target.setdefault(name, item_id)
     return character, weapon
 
 
 def load_item_names(base_dir=None):
-    """itemId -> 名称（导出 MccExcel 的「道具名称」列用）"""
-    character, weapon = load_name_maps(base_dir)
-    names = {}
-    for table in (character, weapon):
-        for name, item_id in table.items():
-            names.setdefault(item_id, name)
-    return names
+    """MccExcel 导出直接按 ID 取名，保留同名但不同 ID 的道具。"""
+    return {item_id: name for _, item_id, name in _item_rows(base_dir)}
 
 
 def read_ere_excel(path, character_names=None, weapon_names=None):

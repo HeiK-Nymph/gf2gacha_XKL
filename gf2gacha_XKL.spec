@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -47,7 +48,7 @@ a_main = Analysis(
     binaries=[(runtime_dll_path, 'pythonnet/runtime')],
     datas=(
         collect_data_tree('backend', 'backend', {'ssr_parsed.json'})
-        + collect_data_tree('json', 'json', {'latest_request.json'})
+        + collect_data_tree('json', 'json', {'latest_request.json', 'catalog.json'})
         + [
             ('frontend/dist', 'frontend/dist'),
             ('version.json', '.'),
@@ -75,7 +76,7 @@ a_main = Analysis(
         'google.protobuf.internal',
         'google.protobuf.internal.builder',
     ],
-    hookspath=[],
+    hookspath=['tools/pyinstaller'],
     hooksconfig={},
     runtime_hooks=[],
     # 主程序曾经是空的 → conda 环境里的 numpy(26MB)/jedi(12MB)/IPython 全被打进包里，
@@ -83,6 +84,7 @@ a_main = Analysis(
     # Pillow 仅由 Pygments 的图片输出 formatter 引入；分享由 html2canvas + .NET 完成。
     # 保留实际使用的 DumpMaster 和所有网络/加密组件，只排除 CLI 与构建工具。
     excludes=[
+        'zstandard.backend_cffi', 'zstandard._cffi',
         'numpy', 'pandas', 'scipy', 'matplotlib', 'pygame',
         'jedi', 'IPython', 'ipykernel', 'ipython_genutils',
         'tkinter', 'PyQt5', 'PyQt6', 'PySide2', 'PySide6', 'wx',
@@ -99,7 +101,7 @@ a_main = Analysis(
 )
 
 # ==================== 更新器 Analysis ====================
-# 更新器是独立的，不需要webview、pythonnet等大型依赖
+# 单独分析更新入口，仅用于确定启动器需要复制的运行库和数据文件。
 a_updater = Analysis(
     ['updater.py'],
     pathex=['.'],
@@ -136,7 +138,7 @@ a_updater = Analysis(
 
 # ==================== PYZ ====================
 pyz_main = PYZ(a_main.pure, a_main.zipped_data, cipher=block_cipher)
-pyz_updater = PYZ(a_updater.pure, a_updater.zipped_data, cipher=block_cipher)
+
 
 # ==================== 主程序 EXE ====================
 exe_main = EXE(
@@ -160,40 +162,32 @@ exe_main = EXE(
     icon='favicon.ico',
 )
 
-# ==================== 更新器 EXE ====================
-exe_updater = EXE(
-    pyz_updater,
-    a_updater.scripts,
-    a_updater.binaries,
-    a_updater.zipfiles,
-    a_updater.datas,
-    [],
-    name='updater',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=True,  # 更新器显示控制台，方便查看更新进度
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-    icon='favicon.ico',
-)
-
 # ==================== COLLECT ====================
-# 只收集主程序的内容，更新器已经是独立的单文件exe
+# 主程序与更新器共用运行库，启动时按清单复制到临时目录。
 coll = COLLECT(
     exe_main,
     a_main.binaries,
     a_main.zipfiles,
     a_main.datas,
-    exe_updater,  # 将更新器exe也放入同一目录
+    a_updater.binaries,
+    a_updater.datas,
     strip=False,
     upx=True,
     upx_exclude=['Python.Runtime.dll'],
     name='gf2gacha_XKL',
 )
+
+# 将更新所需文件清单嵌入启动器，避免更新时占用 _internal。
+manifest = Path(workpath) / 'update-files.txt'
+files = sorted({name for name, _, _ in a_updater.binaries + a_updater.datas})
+for name in files:
+    if not (Path(coll.name) / '_internal' / name).is_file():
+        raise FileNotFoundError(name)
+manifest.write_text('\n'.join(files), encoding='utf-8')
+compiler = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+subprocess.run([
+    str(compiler), '/nologo', '/optimize+', '/target:exe', '/win32icon:favicon.ico',
+    f'/out:{Path(coll.name) / "updater.exe"}',
+    f'/resource:{manifest},files',
+    str(Path(SPECPATH) / 'tools' / 'UpdateLauncher.cs'),
+], check=True)

@@ -13,7 +13,7 @@
 
 <script setup>
 defineProps({
-  variant: { type: String, default: 'quiet' }, // primary | quiet | ghost | danger
+  variant: { type: String, default: 'quiet' }, // primary | warning | quiet | ghost | danger
   size: { type: String, default: 'md' },       // md | sm
   loading: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
@@ -46,6 +46,8 @@ defineProps({
 .app-btn.md { height: 38px; padding: 0 15px; }
 .app-btn.sm { height: 30px; padding: 0 11px; font-size: 12px; }
 
+.app-btn.warning { background: #fff1bc; border-color: #eac45e; color: #704500; }
+.app-btn.warning:hover:not(.is-disabled) { background: #ffe494; border-color: #dba634; }
 .app-btn.primary {
   background: var(--signal);
   border-color: var(--signal);

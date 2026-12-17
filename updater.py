@@ -755,6 +755,13 @@ def wait_for_new_version_started(proc) -> str:
         time.sleep(1)
 
 
+def _pause():
+    try:
+        input()
+    except (EOFError, OSError):
+        pass  # Detached updates have no interactive console.
+
+
 def main():
     parser = argparse.ArgumentParser(description="gf2gacha_XKL 独立更新器")
     parser.add_argument("--rollback", action="store_true", help="把上一版本换回来")
@@ -772,13 +779,13 @@ def main():
     log("=" * 50)
 
     if args.rollback:
-        ok = do_rollback(args.reason)
+        ok = do_rollback(args.reason, relaunch=os.environ.get("GF2XKL_SKIP_LAUNCH") != "1")
         if ok:
             log("[UPDATER] 回滚完成，3 秒后自动关闭窗口")
             time.sleep(3)
             return
         print("\n按回车键退出...")
-        input()
+        _pause()
         return
 
     state = read_state()
@@ -797,11 +804,11 @@ def main():
         if result.get("invalid_environment"):
             log("[UPDATER] 更新器终止运行")
             print("\n按回车键退出...")
-            input()
+            _pause()
             return
         if not result.get("has_update"):
             print("\n按回车键退出...")
-            input()
+            _pause()
             return
         intent = {
             "download_url": result.get("download_url"),
@@ -821,7 +828,7 @@ def main():
     if not success:
         log("[UPDATER] 更新未完成，安装目录保持原样（旧版本仍可用）")
         print("\n按回车键退出...")
-        input()
+        _pause()
         return
 
     if os.environ.get("GF2XKL_SKIP_LAUNCH", "").strip() == "1":
@@ -842,10 +849,20 @@ def main():
     do_rollback(decision.split(":", 1)[1])
     log("[UPDATER] 已回滚，请把 updater.log 发给开发者")
     print("\n按回车键退出...")
-    input()
+    _pause()
 
 
-if __name__ == "__main__":
+def run_worker():
+    # PyInstaller's windowed bootloader has no standard streams by default.
+    if sys.stdout is None and os.name == "nt":
+        import ctypes
+        if ctypes.windll.kernel32.AttachConsole(-1):
+            sys.stdout = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+            sys.stderr = sys.stdout
+            sys.stdin = open("CONIN$", "r", encoding="utf-8")
+        else:
+            sys.stdout = sys.stderr = open(os.devnull, "w")
+            sys.stdin = open(os.devnull, "r")
     try:
         main()
     except Exception as e:
@@ -853,5 +870,9 @@ if __name__ == "__main__":
         import traceback
         traceback.print_exc()
         print("\n按回车键退出...")
-        input()
+        _pause()
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    run_worker()

@@ -204,7 +204,7 @@ def check_certificate_installed_windows(cert_name):
     try:
         result = subprocess.run([
             "certutil", "-user", "-store", "Root", cert_name
-        ], capture_output=True, text=True)
+        ], capture_output=True, text=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
         
         return result.returncode == 0 and cert_name in result.stdout
         

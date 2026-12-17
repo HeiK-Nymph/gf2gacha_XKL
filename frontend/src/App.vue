@@ -67,6 +67,10 @@
           </div>
         </div>
         <div class="topbar-right">
+          <AppButton v-if="certInstalled === false" variant="warning" :loading="installingCert" @click="installCert">
+            <AppIcon name="shield" :size="14" />
+            安装证书
+          </AppButton>
           <AppButton variant="primary" :loading="isUpdating" @click="updateRecord">
             <AppIcon name="refresh" :size="14" />
             更新记录
@@ -268,14 +272,14 @@
           </div>
 
           <!-- 抓包证书 -->
-          <div class="tool-card">
+          <div ref="certCard" class="tool-card cert-card" tabindex="-1" aria-label="抓包证书">
             <div class="tool-head">
               <AppIcon name="shield" :size="16" class="tool-icon" />
               <h3>抓包证书</h3>
             </div>
             <p class="tool-desc">首次获取记录需安装证书以解密抽卡请求。卸载证书会同时解除系统代理。</p>
             <div class="tool-actions">
-              <AppButton size="sm" variant="quiet" @click="installCert">安装证书</AppButton>
+              <AppButton size="sm" variant="quiet" :loading="installingCert" @click="installCert">安装证书</AppButton>
               <AppButton size="sm" variant="danger" @click="uninstallCert">卸载证书</AppButton>
             </div>
           </div>
@@ -576,7 +580,7 @@
   import {useImageCacheStore} from '@/stores/imageCache'
   import versionInfo from '@/../../version.json'
   import {waitForApi, withTimeout} from './utils/bridge'
-  import appIconUrl from '../public/favicon.ico'
+  const appIconUrl = import.meta.env.BASE_URL + 'favicon.ico'
 
   import AppButton from './ui/AppButton.vue'
   import AppCheck from './ui/AppCheck.vue'
@@ -1543,17 +1547,62 @@
     }
   }
 
+  const certInstalled = ref(null)
+  const installingCert = ref(false)
+  const certCard = ref(null)
+  let certRequest = 0
+
+  const refreshCert = async () => {
+    const request = ++certRequest
+    try {
+      if (!(await waitForApi()) || disposed) return
+      const result = await withTimeout(window.pywebview.api.check_cert_status(), 6000)
+      if (request !== certRequest || disposed) return
+      if (result?.status === 'success' || result?.status === 'not_generated') {
+        certInstalled.value = result.installed
+      }
+    } catch (error) {
+      console.error('查询证书状态失败', error)
+    }
+  }
+
+  // out-in 切换时要等旧页面离场、新卡片挂载后才能滚动。
+  const showCertCard = () => {
+    const reveal = card => {
+      card.focus({ preventScroll: true })
+      card.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+    if (certCard.value && view.value === 'tools') {
+      reveal(certCard.value)
+      return
+    }
+    const stop = watch(certCard, card => {
+      if (!card) return
+      stop()
+      reveal(card)
+    }, { flush: 'post' })
+    switchToTools()
+  }
+
   // 更新记录
   const updateRecord = async () => {
+    if (isUpdating.value) return
+    isUpdating.value = true
+    await Promise.all([refreshCert(), refreshStatus(false)])
+    if (certInstalled.value === false) {
+      isUpdating.value = false
+      toast.warning('请先安装抓包证书，再更新记录')
+      showCertCard()
+      return
+    }
     // 先确认本地有一份「可重放」的捕获：没有就直接告诉用户该做什么，
     // 而不是让他等一句和网络故障长得一模一样的失败提示
-    await refreshStatus(false)
     if (!captureReplayable.value) {
+      isUpdating.value = false
       toast.warning(statusHint.value)
       return
     }
 
-    isUpdating.value = true
     const closeLoading = toast.loading('正在获取抽卡记录...')
 
     try{
@@ -1600,9 +1649,12 @@
 
   // 安装证书
   const installCert = async () => {
+    if (installingCert.value) return
+    installingCert.value = true
     try{
       const res = await window.pywebview.api.install_cert()
       if (res.status == 'success'){
+        certInstalled.value = true
         toast.success(res.msg || '证书安装成功')
       }else{
         console.error('[ERROR] 安装证书失败:', res.msg)
@@ -1611,6 +1663,9 @@
     }catch (e) {
       console.error('[ERROR] 安装证书异常:', e)
       toast.error(`安装证书失败: ${e.message || e}`)
+    } finally {
+      installingCert.value = false
+      refreshCert()
     }
   }
 
@@ -1627,6 +1682,7 @@
     try {
       const res = await window.pywebview.api.uninstall_cert()
       if (res.status == 'success'){
+        certInstalled.value = false
         toast.success(res.msg || '证书卸载成功')
       }else{
         console.error('[ERROR] 卸载证书失败:', res.msg)
@@ -1635,6 +1691,8 @@
     } catch (e) {
       console.error('[ERROR] 卸载证书异常:', e)
       toast.error(`卸载证书失败: ${e.message || e}`)
+    } finally {
+      refreshCert()
     }
   }
 
@@ -1683,6 +1741,8 @@
       // 加载记录列表
       loadRecordList()
 
+      refreshCert()
+      window.addEventListener('focus', refreshCert)
       // 状态轮询：代理是否就绪 / 有没有抓到游戏请求
       refreshStatus(false)
       statusTimer = setInterval(() => refreshStatus(true), 3000)
@@ -1718,6 +1778,7 @@
 
   onUnmounted(() => {
     disposed = true
+    window.removeEventListener('focus', refreshCert)
     if (statusTimer) clearInterval(statusTimer)
     clearTimeout(prefetchTimer)
     ssrStore.stopRefresh()
@@ -1728,6 +1789,7 @@
 <style src="./styles/desktop.css"></style>
 <style>
   /* ---------- Tools / systems ---------- */
+  .cert-card:focus { outline: 2px solid #e4a52c; outline-offset: 3px; }
   .tools-view { display: flex; flex-direction: column; gap: 0; }
   .tools-intro {
     display: flex;
