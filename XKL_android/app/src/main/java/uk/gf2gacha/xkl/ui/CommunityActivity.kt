@@ -1,6 +1,7 @@
 package uk.gf2gacha.xkl.ui
 
 import android.os.Bundle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -51,6 +52,9 @@ class CommunityActivity : AppCompatActivity() {
     private lateinit var runBtn: Button
 
     private var bound = false
+    private val auto by lazy { findViewById<android.widget.CheckBox>(R.id.community_auto) }
+    private val redeem by lazy { android.widget.Button(this) }
+    private val selected = linkedMapOf<Int, Int>()
     private var busy = false
     private var tokenExp = 0L
     private var firstResume = true
@@ -88,6 +92,13 @@ class CommunityActivity : AppCompatActivity() {
         rebindBtn = findViewById(R.id.community_rebind)
         runBtn = findViewById(R.id.community_run)
 
+        val prefs = getSharedPreferences("community", MODE_PRIVATE)
+        val key = "auto_exchange_" + account.key
+        auto.isChecked = prefs.getBoolean(key, true)
+        auto.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean(key, checked).apply()
+            renderState()
+        }
         refreshBtn.setOnClickListener { refresh() }
         rebindBtn.setOnClickListener { bind() }
         runBtn.setOnClickListener { oneClick() }
@@ -178,7 +189,7 @@ class CommunityActivity : AppCompatActivity() {
         }
     }
 
-    private fun oneClick() {
+    private fun oneClick(plan: Map<Int, Int>? = null, cost: Int = 0) {
         if (busy) return
         val token = communityStore.get(account.key)
         if (token == null) {
@@ -192,15 +203,19 @@ class CommunityActivity : AppCompatActivity() {
 
         busy = true
         renderState()
-        hint.text = "正在执行一键流程…"
+        val enabled = auto.isChecked
+        hint.text = "正在执行…"
         stepsBox.removeAllViews()
-        addRow(stepsBox, "进行中", "签到 / 每日任务 / 兑换…")
+        addRow(stepsBox, "进行中", if (plan == null) runBtn.text.toString() else "手动兑换…")
 
         lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { CommunityApi.oneClick(token) }
+                val steps = withContext(Dispatchers.IO) {
+                    if (plan == null) CommunityApi.oneClick(token, enabled).second
+                    else listOf(CommunityApi.runExchangePlan(token, plan, cost))
+                }
                 stepsBox.removeAllViews()
-                result.second.forEach { step ->
+                steps.forEach { step ->
                     addRow(stepsBox, step.name, step.message, step.status == "error")
                 }
                 val snapshot = withContext(Dispatchers.IO) { CommunityApi.snapshot(token) }
@@ -233,6 +248,9 @@ class CommunityActivity : AppCompatActivity() {
         rebindBtn.text = if (bound) "重新绑定" else "绑定社区"
         refreshBtn.isEnabled = !busy
         rebindBtn.isEnabled = !busy
+        auto.isEnabled = !busy
+        redeem.isEnabled = bound && !busy && selected.isNotEmpty()
+        redeem.alpha = if (redeem.isEnabled) 1f else 0.45f
         runBtn.isEnabled = bound && !busy
         runBtn.alpha = if (runBtn.isEnabled) 1f else 0.4f
         refreshBtn.alpha = if (refreshBtn.isEnabled) 1f else 0.45f
@@ -253,12 +271,117 @@ class CommunityActivity : AppCompatActivity() {
         snapshot.tasks.forEach { task -> addRow(tasksBox, task.name, "${task.done}/${task.max}") }
 
         rewardsBox.removeAllViews()
-        snapshot.rewards.forEach { reward ->
-            addRow(
-                rewardsBox,
-                "${reward.name} ×${reward.count}",
-                "需 ${reward.score} 分 · 已换 ${reward.exchanged}/${reward.max}"
+        selected.clear()
+        // 一份情报拼图对应两次官方兑换。
+        val offers = snapshot.rewards.map { item ->
+            if (item.exchangeId != 1) item else item.copy(
+                count = item.count * 2, score = item.score * 2,
+                max = if (item.max - item.exchanged >= 2) 1 else 0, exchanged = 0
             )
+        }
+        val cards = mutableListOf<() -> Unit>()
+        fun total() = offers.sumOf { it.score * (selected[it.exchangeId] ?: 0) }
+        fun update() {
+            cards.forEach { it() }
+            redeem.text = "兑换所选（${total()} 分）"
+            renderState()
+        }
+        val gold = getColor(R.color.gold)
+        rewardsBox.addView(TextView(this).apply {
+            text = "可用积分  ${user.score}"
+            setTextColor(gold)
+            textSize = 17f
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        val columns = ((resources.configuration.screenWidthDp - 48) / 145).coerceIn(2, 5)
+        offers.chunked(columns).forEach { group ->
+            val row = LinearLayout(this)
+            rewardsBox.addView(row)
+            repeat(columns) { index ->
+                val slot = LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                val item = group.getOrNull(index)
+                if (item == null) {
+                    row.addView(View(this), slot)
+                    return@repeat
+                }
+                val left = (item.max - item.exchanged).coerceAtLeast(0)
+                val card = TextView(this).apply {
+                    gravity = android.view.Gravity.CENTER
+                    textSize = 14f
+                    setPadding(dp(5), dp(12), dp(5), dp(12))
+                    setLineSpacing(dp(4).toFloat(), 1f)
+
+                }
+                fun drawCard() {
+                    val n = selected[item.exchangeId] ?: 0
+                    val short = n == 0 && item.score > user.score - total()
+                    card.isEnabled = left > 0 && !short
+                    card.alpha = if (card.isEnabled) 1f else 0.4f
+                    card.isSelected = n > 0
+                    card.setTextColor(if (n > 0) gold else accountView.currentTextColor)
+                    card.background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(7).toFloat()
+                        setColor(if (n > 0) 0x33EDB956 else 0x12FFFFFF)
+                        setStroke(dp(if (n > 0) 2 else 1), if (n > 0) gold else 0x38FFFFFF)
+                    }
+                    val stock = when {
+                        left == 0 -> "已兑完"
+                        short -> "积分不足"
+                        n > 0 -> "✓ 已选 $n 次"
+                        else -> "剩余 $left 次"
+                    }
+                    card.text = "${item.name} ×${item.count}\n◆ ${item.score} 积分\n$stock"
+                }
+                card.setOnClickListener {
+                    if (busy) return@setOnClickListener
+                    if (selected.remove(item.exchangeId) == null) selected[item.exchangeId] = 1
+                    update()
+                }
+                if (left > 1) card.setOnLongClickListener {
+                    if (busy) return@setOnLongClickListener true
+                    val dialog = MaterialAlertDialogBuilder(this)
+                    val picker = android.widget.NumberPicker(dialog.context).apply {
+                        maxValue = if (item.score <= 0) left else minOf(left,
+                            (selected[item.exchangeId] ?: 0) + (user.score - total()) / item.score)
+                        value = selected[item.exchangeId] ?: 1
+                        wrapSelectorWheel = false
+                    }
+                    dialog.setTitle("${item.name} · 兑换次数")
+                        .setView(picker).setNegativeButton("取消", null)
+                        .setPositiveButton("确定") { _, _ ->
+                            picker.clearFocus()
+                            if (picker.value == 0) selected.remove(item.exchangeId)
+                            else selected[item.exchangeId] = picker.value
+                            update()
+                        }.show()
+                    true
+                }
+                cards.add(::drawCard)
+                row.addView(card, slot)
+            }
+        }
+        if (offers.any { it.max - it.exchanged > 1 }) {
+            rewardsBox.addView(TextView(this).apply {
+                text = "点击多选，长按可调整兑换次数"
+                setTextColor(accountView.currentTextColor)
+                textSize = 12f
+                setPadding(0, dp(6), 0, dp(6))
+            })
+        }
+        redeem.setBackgroundResource(R.drawable.bg_btn_gold)
+        redeem.setTextColor(getColor(R.color.bg))
+        rewardsBox.addView(redeem)
+        update()
+        redeem.setOnClickListener {
+            val cost = total()
+            if (cost > user.score) return@setOnClickListener toast("积分不足")
+            val summary = offers.mapNotNull { item ->
+                selected[item.exchangeId]?.let { "${item.name} ×${item.count}，兑换 $it 次" }
+            }.joinToString("\n")
+            MaterialAlertDialogBuilder(this)
+                .setTitle("确认消耗 $cost 积分？").setMessage(summary)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("兑换") { _, _ -> oneClick(selected.mapValues { (id, n) -> if (id == 1) 2 else n }, cost) }.show()
         }
     }
 

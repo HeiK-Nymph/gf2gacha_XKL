@@ -1367,7 +1367,7 @@ class GachaApp:
             'rollback_update', 'start_update',
             "get_announcement", 'mark_announcement_seen',
             'get_key_export_status', 'start_key_export', 'copy_key_to_clipboard',
-            'get_community_status', 'bind_community', 'community_one_click',
+            'get_community_status', 'bind_community', 'community_one_click', 'set_community_auto', 'community_progress',
             'window_minimize', 'window_toggle_maximize', 'window_close',
         )
         return SimpleNamespace(**{name: getattr(self, name) for name in names})
@@ -2090,12 +2090,21 @@ class GachaApp:
         except Exception as exc:
             return self._community_error(exc)
 
-    def community_one_click(self):
+    def community_progress(self):
+        from backend import community
+        return community.current_progress()
+
+    def set_community_auto(self, enabled):
+        from backend import community
+        community.set_auto_exchange(enabled)
+        return community.auto_exchange()
+
+    def community_one_click(self, manual=None, cost=0, auto=True):
         """按钮入口：签到 → 每日任务 → 兑换。"""
         from backend import community
 
         try:
-            return {"status": "success", "data": community.one_click()}
+            return {"status": "success", "data": community.one_click(manual, cost, auto)}
         except community.CommunityError as exc:
             return {"status": "error", "code": exc.code, "msg": exc.message}
         except Exception as exc:

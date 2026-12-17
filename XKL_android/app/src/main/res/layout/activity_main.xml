@@ -137,21 +137,29 @@
                 android:text="@string/main_refresh" />
         </LinearLayout>
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/export_key_button"
-            style="@style/XklButton"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/main_export_key" />
+            android:orientation="horizontal">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/records_button"
-            style="@style/XklButton"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="8dp"
-            android:text="@string/main_record_exchange" />
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/export_key_button"
+                style="@style/XklButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:text="@string/main_export_key" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/records_button"
+                android:layout_marginStart="8dp"
+                style="@style/XklButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:text="@string/main_record_exchange" />
+        </LinearLayout>
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tab_layout"

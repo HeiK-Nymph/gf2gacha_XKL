@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -122,7 +123,36 @@ def _fmt_ts(ts: int) -> str:
 # --------------------------------------------------------------------------- #
 # HTTP
 # --------------------------------------------------------------------------- #
+_local = threading.local()
+_progress = ""
+
+
+def current_progress():
+    return _progress
+
+
+def _stage(label):
+    global _progress
+    _progress = label
+    print(f"[community] {time.strftime('%H:%M:%S')} {label}")
+
+
 def _api(method: str, path: str, *, token: str = "", body=None, params=None) -> dict:
+    started = time.perf_counter()
+    status = "error"
+    try:
+        result = _request(method, path, token=token, body=body, params=params)
+        status = "ok"
+        return result
+    except CommunityError as exc:
+        status = f"error={exc.code}"
+        raise
+    finally:
+        elapsed = (time.perf_counter() - started) * 1000
+        print(f"[community] {time.strftime('%H:%M:%S')} {method} {path.split('?')[0]} {status} {elapsed:.0f}ms")
+
+
+def _request(method, path, *, token, body, params):
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
@@ -133,7 +163,8 @@ def _api(method: str, path: str, *, token: str = "", body=None, params=None) -> 
 
     url = API_BASE + path
     try:
-        resp = requests.request(
+        client = getattr(_local, "client", requests)
+        resp = client.request(
             method, url, headers=headers, json=body, params=params, timeout=TIMEOUT
         )
     except requests.RequestException as exc:
@@ -328,6 +359,7 @@ def complete_daily_tasks(token: str) -> dict:
     防「假点赞」：点前查详情 is_like，点完再拉详情复核；分享后用任务次数
     增长作为落地凭据。最终以任务进度（before/after）作为完成依据。
     """
+    _stage("查询每日任务")
     before = task_list(token)
     need: dict[str, int] = {}
     for item in before.get("daily_task") or []:
@@ -335,8 +367,10 @@ def complete_daily_tasks(token: str) -> dict:
         left = int(item.get("max_complete_count") or 0) - int(item.get("complete_count") or 0)
         need[name] = max(0, left)
 
-    topics = _usable_topics(token)
-    if not topics:
+    need_topics = any(need.get(name) for name in ("浏览帖子", "点赞帖子", "分享帖子"))
+    topics = _usable_topics(token) if need_topics else []
+    details = {}
+    if need_topics and not topics:
         raise CommunityError("社区帖子列表为空，暂时无法完成任务")
 
     actions: list[str] = []
@@ -349,10 +383,12 @@ def complete_daily_tasks(token: str) -> dict:
         if browse_left <= 0:
             break
         tid = int(item["topic_id"])
+        _stage(f"浏览帖子 {need['浏览帖子'] - browse_left + 1}/{need['浏览帖子']}")
         detail, exc = _attempt(_topic_detail, token, tid)
         if detail is None:
             skipped.append(f"浏览 {tid}：{exc.message}")
             continue
+        details[tid] = detail
         browse_left -= 1
         actions.append(f"浏览帖子 {tid}")
 
@@ -366,7 +402,10 @@ def complete_daily_tasks(token: str) -> dict:
             continue
         if my_uid and int(item.get("user_id") or 0) == my_uid:
             continue  # 不给自己点赞
-        detail, exc = _attempt(_topic_detail, token, tid)
+        _stage(f"点赞帖子 {need['点赞帖子'] - like_left + 1}/{need['点赞帖子']}")
+        detail = details.pop(tid, None)
+        if detail is None:
+            detail, exc = _attempt(_topic_detail, token, tid)
         if detail is None:
             skipped.append(f"点赞 {tid}：{exc.message}")
             continue
@@ -387,6 +426,7 @@ def complete_daily_tasks(token: str) -> dict:
     if need.get("分享帖子", 0) > 0:
         for item in topics:
             tid = int(item["topic_id"])
+            _stage("分享帖子")
             _, exc = _attempt(_topic_share, token, tid)
             if exc is not None:
                 skipped.append(f"分享 {tid}：{exc.message}")
@@ -401,6 +441,7 @@ def complete_daily_tasks(token: str) -> dict:
         left for name, left in need.items() if any(k in name for k in COMMENT_TASK_KEYWORDS)
     )
     if comment_left > 0:
+        _stage("发布评论")
         _, exc = _attempt(_topic_comment, token, COMMENT_TOPIC_ID, COMMENT_CONTENT)
         if exc is not None:
             hint = "（社区要求图形验证码，请先在社区页面手动发布）" if exc.code in CODE_COMMENT_CAPTCHA else ""
@@ -408,7 +449,11 @@ def complete_daily_tasks(token: str) -> dict:
         else:
             actions.append(f"评论帖子 {COMMENT_TOPIC_ID}")
 
-    after = task_list(token)
+    if actions or skipped:
+        _stage("核对任务进度")
+        after = task_list(token)
+    else:
+        after = before
     progress: dict[str, dict] = {}
     for item in after.get("daily_task") or []:
         name = str(item.get("task_name") or "")
@@ -440,7 +485,7 @@ def exchange(token: str, exchange_id: int) -> dict:
     return _api("POST", "/community/item/exchange", token=token, body={"exchange_id": int(exchange_id)})
 
 
-def run_exchange_plan(token: str, plan=DEFAULT_EXCHANGE_PLAN) -> dict:
+def run_exchange_plan(token: str, plan=DEFAULT_EXCHANGE_PLAN, confirmed_cost=None) -> dict:
     """按优先级兑换；先查列表与积分，避免把 30011 当唯一反馈。
 
     积分不够时**不中断计划**：继续往下看低优先级的项，直到一项都换不动为止，
@@ -448,6 +493,15 @@ def run_exchange_plan(token: str, plan=DEFAULT_EXCHANGE_PLAN) -> dict:
     """
     items = {int(item.get("exchange_id")): item for item in exchange_list(token)}
     score_before = int((member_info(token) or {}).get("score") or 0)
+    if confirmed_cost is not None:
+        total_cost = 0
+        for key, n in plan:
+            item = items.get(key)
+            if not item or n > int(item.get("max_exchange_count") or 0) - int(item.get("exchange_count") or 0):
+                raise CommunityError("兑换次数已变化，请刷新")
+            total_cost += n * int(item["use_score"])
+        if total_cost != confirmed_cost or total_cost > score_before:
+            raise CommunityError("积分不足或价格已变化，请刷新")
     score = score_before
     results: list[dict] = []
     skipped: list[dict] = []
@@ -463,7 +517,10 @@ def run_exchange_plan(token: str, plan=DEFAULT_EXCHANGE_PLAN) -> dict:
         left = max(total - used, 0)
         cost = int(item.get("use_score") or 0)
         want = min(int(times), left)
-        if want <= 0:
+        if exchange_id == 1 and want == 2 and score < cost * 2:
+            skipped.append({"exchange_id": exchange_id, "name": name, "reason": "no_score", "detail": "整份拼图积分不足"})
+            continue
+        if want <= 0 or (exchange_id == 1 and want != 2):
             skipped.append({"exchange_id": exchange_id, "name": name, "reason": "sold_out", "detail": f"本期兑换次数已用完（{used}/{total}）"})
             continue
 
@@ -525,17 +582,27 @@ def _exchange_message(data: dict) -> str:
 # --------------------------------------------------------------------------- #
 # 对外快照 / 一键
 # --------------------------------------------------------------------------- #
-def snapshot(token: str) -> dict:
+def snapshot(token: str, *, tasks=None, record=None) -> dict:
     """社区快照。
 
     2026-12-02 的 404 事故留的坑：签到状态接口被服务端摘掉后，旧实现让整个
     快照炸掉，连积分、任务都不显示。现在每个分区独立取，坏一块只让那一块留空；
     唯独 401 继续上抛，那是「令牌失效、需要重新绑定」的信号。
     """
-    user, user_err = _attempt(member_info, token)
-    tasks, tasks_err = _attempt(task_list, token)
-    exchange_items, exchange_err = _attempt(exchange_list, token)
-    record, sign_err = _attempt(sign_record, token)
+    # 主线程沿用本轮连接，其他只读请求使用独立连接。
+    tasks_err = sign_err = None
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        items_job = pool.submit(_attempt, exchange_list, token)
+        if tasks is None:
+            tasks_job = pool.submit(_attempt, task_list, token)
+        if record is None:
+            sign_job = pool.submit(_attempt, sign_record, token)
+        user, user_err = _attempt(member_info, token)
+        exchange_items, exchange_err = items_job.result()
+        if tasks is None:
+            tasks, tasks_err = tasks_job.result()
+        if record is None:
+            record, sign_err = sign_job.result()
     normal = (record or {}).get("normal") or {}
 
     errors = [err for err in (user_err, tasks_err, exchange_err, sign_err) if err]
@@ -563,6 +630,7 @@ def snapshot(token: str) -> dict:
             "daily": tasks.get("daily_task") or [],
             "more": tasks.get("more_task") or [],
         },
+        "auto_exchange": auto_exchange(),
         "exchange": exchange_items or [],
     }
     if errors:
@@ -570,10 +638,11 @@ def snapshot(token: str) -> dict:
     return data
 
 
-def _safe_snapshot(token: str) -> dict:
+def _safe_snapshot(token: str, **known) -> dict:
     """snapshot 不抛异常：界面刷新失败时保留可用信息。"""
     try:
-        return snapshot(token)
+        _stage("刷新社区状态")
+        return snapshot(token, **known)
     except CommunityError as exc:
         return {"ok": False, "bound": True, "error": exc.message}
 
@@ -625,7 +694,20 @@ def _sign_step(before: dict, after: dict) -> dict:
     return {"name": "签到", "status": "ok", "message": "签到成功" + ("：" + "、".join(parts) if parts else "")}
 
 
-def one_click() -> dict:
+def auto_exchange():
+    return not (_data_dir() / "disable_auto_exchange").exists()
+
+
+def set_auto_exchange(enabled):
+    flag = _data_dir() / "disable_auto_exchange"
+    flag.parent.mkdir(parents=True, exist_ok=True)
+    if enabled:
+        flag.unlink(missing_ok=True)
+    else:
+        flag.touch()
+
+
+def one_click(manual=None, cost=0, auto=True) -> dict:
     """按钮入口：签到 → 每日任务 → 兑换。每一步失败都记录，不中途放弃后面的步骤。
 
     用户可以反复点：
@@ -635,28 +717,53 @@ def one_click() -> dict:
     """
     if not _running_lock.acquire(blocking=False):
         raise CommunityError("上一次「一键完成」还在执行，请稍等几秒")
+    global _progress
+    started = time.perf_counter()
     try:
-        return _one_click_locked()
+        _stage("检查社区账号")
+        with requests.Session() as client:
+            _local.client = client
+            return _one_click_locked(manual, cost, auto)
     finally:
+        _local.__dict__.pop("client", None)
+        _progress = ""
         _running_lock.release()
+        print(f"[community] 本轮总耗时 {time.perf_counter() - started:.2f}s")
 
 
-def _one_click_locked() -> dict:
+def _one_click_locked(manual=None, cost=0, auto=True) -> dict:
     steps: list[dict] = []
     account = ensure_account()
     token = str(account.get("token") or "")
     if not token:
         raise CommunityError("社区未绑定：请先更新一次游戏记录以获取凭证")
 
+    if manual is not None:
+        if not manual or any(type(n) is not int or n <= 0 for n in manual.values()):
+            raise CommunityError("请选择兑换数量")
+        plan = [(int(key), n) for key, n in manual.items()]
+        _stage("手动兑换")
+        data = run_exchange_plan(token, plan, confirmed_cost=cost)
+        failed = bool(data["skipped"])
+        step = {"name": "手动兑换", "status": "error" if failed else "ok", "message": _exchange_message(data)}
+        return {"ok": not failed, "steps": [step], "account": _safe_snapshot(token)}
+
+    known = {}
+    _stage("检查签到状态")
     # 1) 签到：状态看 sign_in_record.today_signed、动作走 common_sign_in（2026-12-02 服务端迁移）
     try:
         before = sign_record(token)
         normal = before.get("normal") or {}
         if normal.get("today_signed"):
+            known["record"] = before
             steps.append({"name": "签到", "status": "skip", "message": "今天已经签过了"})
         else:
+            _stage("正在签到")
             sign_in(token)
-            steps.append(_sign_step(before, sign_record(token)))
+            record = sign_record(token)
+            steps.append(_sign_step(before, record))
+            if (record.get("normal") or {}).get("today_signed"):
+                known["record"] = record
     except CommunityError as exc:
         if exc.code == CODE_SIGNED_TODAY:
             steps.append({"name": "签到", "status": "skip", "message": "今天已经签过了"})
@@ -666,6 +773,7 @@ def _one_click_locked() -> dict:
     # 2) 每日任务
     try:
         data = complete_daily_tasks(token)
+        known["tasks"] = data.get("tasks")
         actions = data.get("actions") or []
         progress = data.get("progress") or {}
         unfinished = [f"{name} {info['after']}/{info['max']}" for name, info in progress.items() if not info.get("done")]
@@ -684,11 +792,12 @@ def _one_click_locked() -> dict:
     except CommunityError as exc:
         steps.append({"name": "每日任务", "status": "error", "message": exc.message})
 
-    # 3) 兑换（积分不够不会中断，按优先级一路换到换不动为止）
-    try:
-        data = run_exchange_plan(token)
-        steps.append({"name": "兑换", "status": "ok" if data["exchanged"] else "skip", "message": _exchange_message(data)})
-    except CommunityError as exc:
-        steps.append({"name": "兑换", "status": "error", "message": exc.message})
+    if auto and auto_exchange():
+        _stage("自动兑换")
+        try:
+            data = run_exchange_plan(token)
+            steps.append({"name": "兑换", "status": "ok" if data["exchanged"] else "skip", "message": _exchange_message(data)})
+        except CommunityError as exc:
+            steps.append({"name": "兑换", "status": "error", "message": exc.message})
 
-    return {"ok": all(step["status"] != "error" for step in steps), "steps": steps, "account": _safe_snapshot(token)}
+    return {"ok": all(step["status"] != "error" for step in steps), "steps": steps, "account": _safe_snapshot(token, **known)}

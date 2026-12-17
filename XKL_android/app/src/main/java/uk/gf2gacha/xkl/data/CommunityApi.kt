@@ -213,7 +213,7 @@ object CommunityApi {
      * 一键流程：签到 → 每日任务 → 兑换。
      * 每一步失败都记录，不中断后面的步骤（与 PC 端一致）。
      */
-    fun oneClick(token: CommunityToken): Pair<Boolean, List<CommunityStep>> {
+    fun oneClick(token: CommunityToken, auto: Boolean = true): Pair<Boolean, List<CommunityStep>> {
         val steps = mutableListOf<CommunityStep>()
 
         steps += try {
@@ -237,7 +237,7 @@ object CommunityApi {
             CommunityStep("每日任务", "error", e.message ?: "每日任务失败")
         }
 
-        steps += try {
+        if (auto) steps += try {
             runExchangePlan(token)
         } catch (e: CommunityException) {
             CommunityStep("兑换", "error", e.message ?: "兑换失败")
@@ -367,7 +367,7 @@ object CommunityApi {
     }
 
     /** 按优先级兑换；积分不足不会中断计划，换到换不动为止 */
-    fun runExchangePlan(token: CommunityToken): CommunityStep {
+    fun runExchangePlan(token: CommunityToken, manual: Map<Int, Int>? = null, cost: Int = 0): CommunityStep {
         val rewards = exchangeList(token)
         var score = call("POST", "/community/member/info", token = token.token, body = JSONObject())
             .optJSONObject("user")?.optInt("score") ?: 0
@@ -377,10 +377,24 @@ object CommunityApi {
         var soldOut = 0
         val errors = mutableListOf<String>()
 
-        for ((exchangeId, times) in EXCHANGE_PLAN) {
+        if (manual != null) {
+            val current = manual.entries.sumOf { (id, n) ->
+                val item = rewards.singleOrNull { it.exchangeId == id }
+                if (item == null || n !in 1..(item.max - item.exchanged))
+                    throw CommunityException(-1, "兑换次数已变化，请刷新")
+                item.score * n
+            }
+            if (manual.isEmpty() || current != cost || cost > score)
+                throw CommunityException(-1, "积分不足或价格已变化，请刷新")
+        }
+        for ((exchangeId, times) in (manual?.toList() ?: EXCHANGE_PLAN)) {
             val reward = rewards.firstOrNull { it.exchangeId == exchangeId } ?: continue
             var want = minOf(times, (reward.max - reward.exchanged).coerceAtLeast(0))
-            if (want <= 0) {
+            if (exchangeId == 1 && want == 2 && score < reward.score * 2) {
+                lowScore++
+                continue
+            }
+            if (want <= 0 || (exchangeId == 1 && want != 2)) {
                 soldOut++
                 continue
             }

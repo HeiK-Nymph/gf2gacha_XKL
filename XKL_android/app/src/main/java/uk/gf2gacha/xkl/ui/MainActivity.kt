@@ -16,6 +16,7 @@ import android.provider.OpenableColumns
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import androidx.core.view.doOnLayout
 import android.util.Log
 import android.text.InputFilter
 import android.text.InputType
@@ -623,10 +624,7 @@ class MainActivity : AppCompatActivity() {
         val ssr = pools.sumOf { it.ssrCount }
         titleView.text = Titles.title(pools)
 
-        val limited = listOf(
-            Gf2Api.POOL_CHARACTER, Gf2Api.POOL_WEAPON,
-            Gf2Api.POOL_CUSTOM_CHARACTER, Gf2Api.POOL_CUSTOM_WEAPON
-        )
+        val limited = limitedPools
         val limitedSsr = limited.sumOf { results[it]?.ssrCount ?: 0 }
         val limitedWai = limited.sumOf { results[it]?.waiCount ?: 0 }
         // 平均 UP：限定池总抽数 ÷ UP 数；角色池与武器池的 UP 一起算
@@ -733,6 +731,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val limitedPools = listOf(
+        Gf2Api.POOL_CHARACTER, Gf2Api.POOL_WEAPON,
+        Gf2Api.POOL_CUSTOM_CHARACTER, Gf2Api.POOL_CUSTOM_WEAPON
+    )
+
     private fun renderPool() {
         val result = results[current.typeId]
         ssrList.removeAllViews()
@@ -740,8 +743,33 @@ class MainActivity : AppCompatActivity() {
             poolStatView.text = current.name + "：暂无数据"
             return
         }
-        poolStatView.text = current.name + " · 共 " + result.total + " 抽 · 五星 " + result.ssrCount +
-            " 个 · 歪 " + result.waiCount + " 个 · 当前垫 " + result.pity + " 抽"
+        val parts = mutableListOf(current.name, "共 ${result.total} 抽", "五星 ${result.ssrCount} 个", "歪 ${result.waiCount} 个")
+        if (current.typeId in limitedPools) {
+            val stats = SmallPity.of(result.ssrHits)
+            val rate = if (stats.attempts == 0) "—"
+                else String.format(java.util.Locale.ROOT, "%.1f%%", 100.0 * stats.wai / stats.attempts)
+            parts.add("歪率 $rate")
+        } else {
+            parts.add("当前垫 ${result.pity} 抽")
+        }
+        // 按整项测量，换行时省去行首的分隔符。
+        poolStatView.doOnLayout {
+            val width = poolStatView.width - poolStatView.compoundPaddingLeft - poolStatView.compoundPaddingRight
+            val lines = mutableListOf<String>()
+            var line = ""
+            for (part in parts) {
+                val next = if (line.isEmpty()) part else "$line · $part"
+                if (line.isNotEmpty() && poolStatView.paint.measureText(next) > width) {
+                    lines.add(line)
+                    line = part
+                } else {
+                    line = next
+                }
+            }
+            lines.add(line)
+            poolStatView.text = lines.joinToString("\n")
+            poolStatView.post { poolStatView.requestLayout() }
+        }
         ssrList.addView(pityRow(result))
         val hits = result.ssrHits.sortedByDescending { it.time }
         if (hits.isEmpty()) {

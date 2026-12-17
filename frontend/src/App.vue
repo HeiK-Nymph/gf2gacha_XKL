@@ -323,7 +323,7 @@
 
             <div class="tools-grid community-grid">
               <!-- 账号 / 一键 -->
-              <div class="tool-card is-wide">
+              <div class="tool-card community-profile">
                 <div class="tool-head">
                   <AppIcon name="gift" :size="16" class="tool-icon" />
                   <h3>社区账号</h3>
@@ -354,34 +354,41 @@
                   {{ community?.message || '在游戏中打开「招募 · 访问详情」，回到助手更新记录后再绑定。' }}
                 </p>
                 <p v-if="community?.error" class="tool-desc community-error">状态未完整获取：{{ community.error }}</p>
+                <p v-if="communityRunning" role="status" class="tool-desc">{{ communityProgress }}</p>
                 <div class="tool-actions">
                   <template v-if="community?.bound">
-                    <AppButton size="sm" variant="ghost" :loading="communityLoading" @click="refreshCommunity(true)">
+                    <AppButton size="sm" variant="ghost" :disabled="communityBusy" :loading="communityLoading" @click="refreshCommunity(true)">
                       <AppIcon name="refresh" :size="13" />
                       刷新状态
                     </AppButton>
                     <AppButton
                       size="sm"
                       variant="quiet"
-                      :loading="communityBinding"
+                      :disabled="communityBusy" :loading="communityBinding"
                       title="切换游戏账号后请重新绑定"
                       @click="bindCommunity"
                     >
                       重新绑定
                     </AppButton>
                   </template>
-                  <AppButton v-else size="sm" variant="primary" :loading="communityBinding" @click="bindCommunity">
+                  <AppButton v-else size="sm" variant="primary" :disabled="communityBusy" :loading="communityBinding" @click="bindCommunity">
                     绑定社区
                   </AppButton>
+                  <div class="sign-actions">
+                  <label v-if="communityReady" class="shop-auto" title="依次兑换基原信息核、情报拼图 ×20、萨狄斯金、战场报告、解析图纸">
+                    <input type="checkbox" :checked="community.auto_exchange" :disabled="communityBusy" @change="toggleAuto">
+                    签到时自动兑换
+                  </label>
                   <AppButton
                     size="sm"
                     variant="primary"
                     :loading="communityRunning"
-                    :disabled="!community?.bound"
-                    @click="communityOneClick"
+                    :disabled="!community?.bound || communityBusy"
+                    @click="communityOneClick()"
                   >
-                    一键签到 + 任务 + 兑换
+                    签到并完成任务
                   </AppButton>
+                  </div>
                 </div>
               </div>
 
@@ -400,20 +407,34 @@
               </div>
 
               <!-- 兑换 -->
-              <div class="tool-card">
+              <div class="tool-card is-wide">
                 <div class="tool-head">
                   <h3>积分兑换</h3>
+                  <strong class="shop-balance">可用积分 {{ community?.score ?? '—' }}</strong>
                 </div>
-                <div class="status-rows status-rows--split">
-                  <div v-for="item in communityExchange" :key="item.exchange_id" class="status-row">
-                    <span class="status-label">{{ item.item_name }} ×{{ item.item_count }}</span>
-                    <span class="status-value">需 {{ item.use_score }} 分 · 已换 {{ item.exchange_count }}/{{ item.max_exchange_count }}</span>
+                <div class="shop-grid">
+                  <div v-for="item in communityExchange" :key="item.exchange_id" class="shop-slot">
+                    <button class="shop-item" :aria-pressed="!!counts[item.exchange_id]"
+                      :disabled="communityBusy || !affordable(item)"
+                      @click="counts[item.exchange_id] = counts[item.exchange_id] ? 0 : 1">
+                      <b>{{ item.item_name }} ×{{ item.item_count }}</b>
+                      <strong>◆ {{ item.use_score }} 积分</strong>
+                      <small>{{ !remaining(item) ? '已兑完' : affordable(item) ? '剩余 ' + remaining(item) + ' 次' : '积分不足' }}</small>
+                    </button>
+                    <select v-if="counts[item.exchange_id] && remaining(item) > 1"
+                      v-model.number="counts[item.exchange_id]" :disabled="communityBusy"
+                      :aria-label="item.item_name + '兑换次数'">
+                      <option v-for="n in affordable(item)" :key="n" :value="n">兑换 {{ n }} 次</option>
+                    </select>
                   </div>
                   <div v-if="!communityExchange.length" class="status-hint">绑定后显示兑换清单</div>
                 </div>
-                <p class="tool-desc">
-                  优先兑换：基原信息核 → 情报拼图 ×2 → 萨狄斯金 → 战场报告 → 解析图纸。积分不足或次数用完时跳过。
-                </p>
+                <div v-if="communityReady" class="shop-footer">
+                  <span>已选 {{ chosen.length }} 种 · 兑换后剩余 {{ (community.score ?? 0) - totalCost }} 积分</span>
+                  <AppButton class="redeem-primary" variant="primary" :disabled="communityBusy || !chosen.length" @click="manualExchange">
+                    兑换所选（{{ totalCost }} 分）
+                  </AppButton>
+                </div>
               </div>
 
               <!-- 最近一次执行：执行中也要占位，避免卡片出现/消失导致网格重排 -->
@@ -424,7 +445,7 @@
                 <div class="status-rows status-rows--inline">
                   <div v-if="communityRunning" class="status-row">
                     <span class="status-label">进行中</span>
-                    <span class="status-value">正在完成社区日常…</span>
+                    <span class="status-value">{{ communityProgress }}</span>
                   </div>
                   <div v-for="(step, index) in communitySteps" :key="index" class="status-row">
                     <span class="status-label">{{ step.name }}</span>
@@ -772,13 +793,20 @@
   const communityLoading = ref(false)
   const communityBinding = ref(false)
   const communityRunning = ref(false)
+  const communityProgress = ref("")
   const communitySteps = ref([])
   const communityReady = computed(() => !!community.value?.bound)
   const communityTasks = computed(() => [
     ...(community.value?.tasks?.daily || []),
     ...(community.value?.tasks?.more || []),
   ])
-  const communityExchange = computed(() => community.value?.exchange || [])
+  const communityExchange = computed(() => (community.value?.exchange || []).map(item =>
+    Number(item.exchange_id) === 1 ? {
+      ...item, item_count: item.item_count * 2, use_score: item.use_score * 2,
+      max_exchange_count: item.max_exchange_count - item.exchange_count >= 2 ? 1 : 0,
+      exchange_count: 0,
+    } : item
+  ))
   const communityTokenExpired = computed(
     () => !!community.value?.token_exp_ts && community.value.token_exp_ts * 1000 < Date.now(),
   )
@@ -836,27 +864,75 @@
     }
   }
 
-  const communityOneClick = async () => {
+  const counts = ref({})
+  const savingAuto = ref(false)
+  const communityBusy = computed(() => savingAuto.value || communityRunning.value || communityLoading.value || communityBinding.value)
+  const remaining = item => Math.max(0, item.max_exchange_count - item.exchange_count)
+  const affordable = item => {
+    const current = counts.value[item.exchange_id] || 0
+    const budget = (community.value?.score ?? 0) - totalCost.value
+    return item.use_score > 0 ? Math.min(remaining(item), current + Math.floor(budget / item.use_score)) : remaining(item)
+  }
+  const chosen = computed(() => communityExchange.value.filter(item => counts.value[item.exchange_id]))
+  const totalCost = computed(() => chosen.value.reduce((sum, item) => sum + counts.value[item.exchange_id] * item.use_score, 0))
+  watch(community, () => { counts.value = {} })
+  async function toggleAuto(event) {
+    savingAuto.value = true
+    try {
+      community.value.auto_exchange = await window.pywebview.api.set_community_auto(event.target.checked)
+    } catch {
+      event.target.checked = community.value.auto_exchange
+      toast.error('自动兑换设置保存失败')
+    } finally {
+      savingAuto.value = false
+    }
+  }
+  async function manualExchange() {
+    const cost = totalCost.value
+    if (cost > community.value.score) return toast.warning('积分不足')
+    const plan = Object.fromEntries(chosen.value.map(i => [i.exchange_id, counts.value[i.exchange_id]]))
+    const message = chosen.value.map(i => i.item_name + ' ×' + i.item_count + '，兑换 ' + plan[i.exchange_id] + ' 次').join('\n')
+    if (await confirmDialog({title: '确认消耗 ' + cost + ' 积分？', message, confirmText: '兑换', cancelText: '取消'})) {
+      if (plan[1]) plan[1] *= 2
+      await communityOneClick(plan, cost)
+    }
+  }
+  const communityOneClick = async (plan = null, cost = 0) => {
     const api = window.pywebview?.api
     if (!api || typeof api.community_one_click !== 'function') return
     if (communityRunning.value) return
     communityRunning.value = true
+    communityProgress.value = plan ? '准备兑换…' : '准备签到…'
+    let active = true
+    let timer
+    async function pollProgress() {
+      try {
+        const stage = await api.community_progress()
+        if (active && stage) communityProgress.value = stage + '…'
+      } catch {
+        // 进度读取失败不影响本轮执行。
+      }
+      if (active) timer = setTimeout(pollProgress, 350)
+    }
+    timer = setTimeout(pollProgress, 250)
     communitySteps.value = []
     try {
-      const res = await withTimeout(api.community_one_click(), 120000)
+      const res = await withTimeout(api.community_one_click(plan, cost, !!community.value.auto_exchange), 120000)
       if (res?.status === 'success') {
         const data = res.data || {}
         communitySteps.value = data.steps || []
         if (data.account) community.value = data.account
         const failed = communitySteps.value.some((step) => step.status === 'error')
         if (failed) toast.warning('部分步骤失败，请看「最近一次执行」')
-        else toast.success('社区日常已完成')
+        else toast.success(plan ? '兑换已完成' : '社区日常已完成')
       } else {
         toast.error(res?.msg || '一键执行失败')
       }
     } catch (e) {
       toast.error(`一键执行失败: ${e.message || e}`)
     } finally {
+      active = false
+      clearTimeout(timer)
       communityRunning.value = false
     }
   }
@@ -2112,4 +2188,33 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+</style>
+
+<style scoped>
+.community-profile { display: flex; flex-direction: column; }
+.community-profile .tool-actions { margin-top: auto; padding-top: 12px; }
+.sign-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.shop-footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--paper-line); padding-top: 14px; color: var(--text-2); font-size: 13px; }
+.shop-footer .redeem-primary { margin-left: auto; min-width: 176px; height: 42px; font-size: 15px; font-weight: 700; box-shadow: 0 4px 12px #0069ec30; }
+.shop-footer .redeem-primary:disabled { opacity: .65; box-shadow: none; }
+@media (max-width: 920px) { .tools-grid.community-grid { grid-template-columns: 1fr; } }
+.shop-auto { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; accent-color: var(--signal); }
+.shop-balance { margin-left: auto; font-size: 15px; color: var(--signal); }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.shop-item {
+  position: relative; display: grid; gap: 9px; width: 100%; padding: 22px 5px 12px;
+  background: linear-gradient(145deg, #ffffff0b, transparent); color: var(--text-1);
+  border: 1px solid var(--border); border-radius: 7px; cursor: pointer; transition: background-color .15s;
+}
+.shop-item strong, .shop-item small { font-variant-numeric: tabular-nums; }
+.shop-item strong { color: var(--signal); }
+.shop-item small { color: var(--text-2); }
+.shop-item:disabled { filter: grayscale(1); opacity: .5; cursor: default; }
+.shop-item:hover:enabled, .shop-item[aria-pressed=true] { border-color: var(--signal); }
+.shop-item[aria-pressed=true] { background-color: #e9b95721; box-shadow: inset 0 0 0 1px var(--signal); }
+.shop-item[aria-pressed=true]::after {
+  content: '✓'; position: absolute; top: 0; right: 0; width: 24px; line-height: 20px;
+  border-radius: 0 6px 0 9px; background: var(--signal); color: #17191b; font-weight: bold;
+}
+.shop-slot select { width: 100%; margin-top: 4px; padding: 4px; color: var(--text-1); background: var(--paper-0); border: 1px solid var(--border); }
 </style>
