@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>iOS 侧载与续签教程 · 夏克里助手</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      try {
+        if (localStorage.getItem('xkl-theme') === 'light') document.documentElement.dataset.theme = 'light'
+      } catch {}
+    </script>
+    <style>
+      main { max-width: 820px; margin: auto; padding: 28px 22px 72px; line-height: 1.85; }
+      nav { display: flex; justify-content: space-between; border-bottom: 1px solid var(--stroke); padding-bottom: 18px; }
+      h1 { font-size: clamp(26px, 5vw, 38px); margin: 32px 0 12px; }
+      h2 { font-size: 19px; margin: 26px 0 6px; }
+      p, ol { color: var(--text); margin-bottom: 18px; }
+      strong, a, li::marker { color: var(--accent-bright); font-weight: 700; }
+      main a[href] {
+        text-decoration-line: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 4px;
+      }
+      kbd {
+        display: inline-block;
+        padding: 1px 7px;
+        border: 1px solid #78baff70;
+        border-radius: 6px;
+        background: #589be91a;
+        color: #a2d2ff;
+        font-size: .92em;
+        font-family: inherit;
+        font-weight: 650;
+        line-height: 1.55;
+        white-space: nowrap;
+      }
+      [data-theme="light"] kbd { color: #155690; border-color: #3778b866; }
+      .path { display: block; padding: 8px 14px; margin: 8px 0; background: var(--bg-soft); border-left: 3px solid var(--accent); font-weight: 600; }
+      .notice { background: var(--accent-soft); padding: 12px 16px; border-radius: 8px; }
+      ul { list-style: disc; padding-left: 1.5em; margin-bottom: 20px; }
+      aside { margin-bottom: 24px; }
+      aside p { margin: 8px 0; }
+      h3 { font-size: 17px; margin: 12px 0; }
+      ol { padding-left: 1.5em; list-style: decimal; }
+      li { margin: 8px 0; }
+      a:hover { color: var(--text); }
+      details { margin: 18px 0; }
+      summary {
+        cursor: pointer;
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--stroke);
+        border-left: 4px solid var(--accent);
+        border-radius: 8px;
+        font-size: clamp(20px, 3vw, 24px);
+        font-weight: 750;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      summary::marker { color: var(--accent); }
+      summary:hover { border-color: var(--accent); }
+      details[open] summary { margin-bottom: 16px; }
+      details:not([open]) summary::after {
+        content: '展开步骤';
+        display: inline-block;
+        margin-left: 10px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: var(--accent-soft);
+        color: var(--accent-bright);
+        font-size: 14px;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav><a href="./">← 夏克里助手</a><a href="./#dl-ios">下载 iOS 版</a></nav>
+      <article>
+        <h1>iOS 侧载与续签教程</h1>
+        <p>夏克里助手提供的是<strong>未签名 IPA</strong>，不能直接点开安装。以下两种方法任选一种。免费个人签名通常有效 <strong>7 天</strong>，同一设备上通常最多同时使用 <strong>3 个</strong>此类侧载 App。</p>
+        <h2>准备工作</h2>
+        <ul>
+          <li><strong>设备：</strong>Windows 电脑或 Mac、运行 iOS / iPadOS 15 及以上的 iPhone 或 iPad，以及一根能稳定传输数据的数据线。</li>
+          <li><strong>账号：</strong>准备一个使用邮箱注册的 <a href="https://support.apple.com/zh-cn/apple-account">Apple 账户（Apple ID）</a>，确保能接收双重认证验证码。</li>
+          <li><strong>安装包：</strong><a href="./#dl-ios">下载夏克里助手 IPA</a>，保留原文件，不要解压。</li>
+        </ul>
+        <aside class="notice">
+          <strong>Windows 用户请从苹果官网下载 <a href="https://www.apple.com.cn/itunes/" target="_blank" rel="noopener noreferrer">iTunes</a>。</strong>
+          <p>请安装<strong>非 Microsoft Store 版</strong>。如果已安装微软商店版，请先卸载。Mac 用户可跳过此步。</p>
+        </aside>
+        <details open>
+          <summary>方法一 · 用 <strong>Sideloadly</strong> 从电脑安装</summary>
+          <ol>
+            <li>打开 <a href="https://sideloadly.io/" target="_blank" rel="noopener noreferrer">Sideloadly 官网</a>，按电脑系统下载安装工具。<strong>仅 Windows 使用此方法时：</strong>工具官网还要求安装网页版 iCloud。若装过商店版，请先卸载，再点官网的 <kbd>Web iCloud</kbd> 下载。</li>
+            <li>打开 <strong>Sideloadly</strong>，在 <kbd>Apple ID</kbd> 填写账户邮箱。用数据线连接手机并解锁，确认是自己的电脑后点 <kbd>信任</kbd>，输入锁屏密码。</li>
+            <li>检查 <kbd>iDevice</kbd> 是否显示自己的设备。点击左侧 IPA 图标，选择刚下载的夏克里助手 IPA。</li>
+            <li>建议保持 <kbd>Start</kbd> 左侧的自动刷新图标开启。点击 <kbd>Start</kbd>，在工具的登录窗口完成密码和双重认证。出现 <strong>Done</strong> 表示安装完成。</li>
+            <li>按下方<a href="#trust">首次启动说明</a>信任签名。要自动续签，请保持电脑端刷新服务运行，让手机与电脑连接同一 Wi-Fi，并在到期前检查刷新结果。</li>
+          </ol>
+        </details>
+        <details>
+          <summary>方法二 · 用 <strong>LiveContainer</strong> 和 <strong>SideStore</strong> 在手机上导入</summary>
+          <h3>1. 安装工具并配对</h3>
+          <ol>
+            <li>在电脑上打开 <a href="https://github.com/nab138/iloader/releases/latest">iloader 下载页</a>，展开 <kbd>Assets</kbd>，选择适合当前系统的安装包。</li>
+            <li>iOS 16 及以上先按下方说明开启<a href="#developer">开发者模式</a>。若暂时没有该选项，完成侧载后再检查。</li>
+            <li>启动 <strong>iloader</strong>，用数据线连接并解锁设备，点 <kbd>信任</kbd>。登录 Apple 账户，选择 <kbd>LiveContainer + SideStore</kbd>，按提示配对并安装。</li>
+            <li>在手机上为 <strong>LiveContainer</strong> <a href="#trust">信任开发者签名</a>。</li>
+          </ol>
+          <h3>2. 刷新签名并导入证书</h3>
+          <ol>
+            <li>安装 <a href="https://apps.apple.com/hk/app/localdevvpn/id6755608044">LocalDevVPN（香港区 App Store）</a>。可用性取决于账户地区。连接 Wi-Fi，配置并开启本地 VPN，刷新期间保持连接。</li>
+            <li>打开 <strong>LiveContainer</strong>，点左上角的 <kbd>SideStore</kbd> 图标。若首次切换时应用退出，重新打开后继续。</li>
+            <li>进入 <strong>SideStore</strong> 的 <kbd>My Apps</kbd>，点 <kbd>Refresh All</kbd>，登录自己的 Apple 账户，等待刷新成功。</li>
+            <li>退出 <strong>SideStore</strong>，重新进入 <strong>LiveContainer</strong>，打开 <kbd>设置</kbd>，点 <kbd>从 SideStore 导入证书</kbd>。</li>
+          </ol>
+          <h3>3. 导入夏克里助手 IPA</h3>
+          <ol>
+            <li>用隔空投送或其他文件传输方式将 IPA 保存到手机的<strong>文件</strong> App。</li>
+            <li>回到 <strong>LiveContainer</strong> 的应用列表。若仍在 SideStore 界面，先退出再打开 LiveContainer。</li>
+            <li>点左上角 <kbd>＋</kbd>，选中 IPA，导入完成后点 <kbd>夏克里助手</kbd> 启动。此方式在容器内运行，不额外占用独立侧载名额。</li>
+          </ol>
+          <p>目前只提供 IPA 文件，不提供订阅源。后续请在签名到期前重新连接本地 VPN，在 SideStore 中执行 <kbd>Refresh All</kbd>。</p>
+        </details>
+        <h2 id="trust">首次打开提示“不受信任的开发者”？</h2>
+        <p><span class="path">设置 → 通用 → VPN 与设备管理 → 开发者 App</span>旧版系统中可能叫「描述文件与设备管理」。选择自己的 Apple 账户，核对邮箱后点 <kbd>信任</kbd> 并确认。不要信任陌生账户。</p>
+        <h2 id="developer">开启开发者模式（iOS 16 及以上）</h2>
+        <p><span class="path">设置 → 隐私与安全性 → 开发者模式</span>打开开关，按提示重启设备，解锁后再次确认开启。</p>
+        <h2>安装后测试</h2>
+        <p>先打开<strong>演示模式</strong>，切换五个卡池。确认界面正常后再登录官服，点 <kbd>刷新</kbd> 核对记录，试一次 <kbd>导出备份</kbd> 和系统分享。</p>
+        <p>有功能建议或遇到问题，欢迎在 <a href="https://www.bilibili.com/video/BV1M7AGzuEPk">B 站视频评论区</a> 留言，或<a href="https://space.bilibili.com/269918315">私信我的 B 站账号</a>。请遮挡 UID、验证码及小程序钥匙。</p>
+        <h2>签名过期或有新版本怎么办？</h2>
+        <p>免费个人签名通常只有 <strong>7 天</strong>有效期，请提前刷新。续签不会自动升级助手。</p>
+        <p class="notice"><strong>更新前先备份，不要卸载旧版。</strong> 下载新版 IPA，用原账户、原安装方式和相同的应用标识覆盖安装。</p>
+      </article>
+    </main>
+  </body>
+</html>

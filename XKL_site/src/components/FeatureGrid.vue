@@ -3,22 +3,19 @@ import { ArrowUpRight, BarChart3, Images, ScanLine } from '@lucide/vue'
 
 const features = [
   {
-    index: '01 / 一键抓取',
     icon: ScanLine,
-    title: '进一次招募页，\n它就记住了。',
-    desc: '电脑版内置代理，捕获一次游戏请求后反复重放。\n不用自己抓包，也不用改网络设置。',
+    title: '查询记录',
+    desc: '电脑版通过代理获取记录，安卓和 iOS 版使用游戏账号登录。',
   },
   {
-    index: '02 / 五池统计',
     icon: BarChart3,
-    title: '抽数与保底，\n一次算清。',
-    desc: '角色池、武器池、常驻池，加上自选角色与自选武器。\n每个池子分别计数，也看得到总投入。',
+    title: '五池统计',
+    desc: '分池查看总抽数、当前垫抽和每次出金所用的抽数。',
   },
   {
-    index: '03 / 分享长图',
     icon: Images,
-    title: '晒一晒运气，\n不用自己拼图。',
-    desc: '竖版长图一键导出，暗金配色，出金记录一目了然。\n直接发微信、QQ 或存进相册。',
+    title: '分享统计图',
+    desc: '将抽卡统计导出为图片，保存到本机或分享给好友。',
   },
 ]
 </script>
@@ -26,27 +23,13 @@ const features = [
 <template>
   <section id="features" class="section features">
     <div class="shell">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">YOUR RECORDS, YOUR WAY</span>
-          <h2 class="section-title">
-            工具安静地干活，<br />
-            你只管抽卡。
-          </h2>
-        </div>
-        <p class="lead section-lead">
-          记录、统计、分享都留在自己设备上。<br />
-          不登录、不上传、不打扰。
-        </p>
-      </div>
-
+      <h2 class="section-title">功能</h2>
       <div class="feature-grid">
-        <article v-for="feature in features" :key="feature.index" class="feature">
+        <article v-for="feature in features" :key="feature.title" class="feature">
           <div class="feature-top">
             <span class="feature-icon"><component :is="feature.icon" :size="20" :stroke-width="2" /></span>
             <ArrowUpRight class="feature-arrow" :size="18" :stroke-width="2" />
           </div>
-          <span class="feature-index">{{ feature.index }}</span>
           <h3 class="feature-title">{{ feature.title }}</h3>
           <p class="feature-desc">{{ feature.desc }}</p>
         </article>
@@ -78,6 +61,7 @@ const features = [
 }
 
 .feature-grid {
+  margin-top: 24px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;

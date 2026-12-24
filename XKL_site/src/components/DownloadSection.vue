@@ -1,11 +1,11 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { ArrowUpRight, Check, Copy, Download, Link, Monitor, RefreshCw, Smartphone } from '@lucide/vue'
+import { ref } from 'vue'
+import { ArrowUpRight, Check, Copy, Download, Link, Monitor, Smartphone } from '@lucide/vue'
 
 import { RELEASES_URL, formatSize, shortHash } from '@/data/releases'
 import { copyText } from '@/utils/clipboard'
 
-const props = defineProps({
+defineProps({
   releases: { type: Array, required: true },
   highlight: { type: String, default: '' },
 })
@@ -18,7 +18,6 @@ const iconMap = {
 const copiedKey = ref('')
 let resetTimer = 0
 
-const liveCount = computed(() => props.releases.filter((item) => item.live).length)
 
 async function copy(value, key) {
   const ok = await copyText(value)
@@ -36,16 +35,8 @@ async function copy(value, key) {
     <div class="shell">
       <div class="section-head">
         <div>
-          <span class="eyebrow">GET THE TOOL</span>
-          <h2 class="section-title">
-            选一个版本，<br />
-            装上就能用。
-          </h2>
+          <h2 class="section-title">下载</h2>
         </div>
-        <p class="lead section-lead">
-          两个客户端任选：电脑版走代理抓包，手机版只要一部安卓机。<br />
-          记录格式一致，导出的文件可以互相导入。
-        </p>
       </div>
 
       <div class="download-grid">
@@ -114,14 +105,11 @@ async function copy(value, key) {
               <span>{{ req }}</span>
             </li>
           </ul>
+          <a v-if="item.id === 'ios'" class="ios-link" href="./ios.html">iOS 侧载与续签教程 →</a>
         </article>
       </div>
 
       <div class="dl-foot">
-        <span class="dl-live">
-          <RefreshCw :size="15" :stroke-width="2" />
-          {{ liveCount ? '版本信息已从 R2 读取' : '版本信息来自最近一次发布' }}
-        </span>
         <a class="dl-more" :href="RELEASES_URL" target="_blank" rel="noopener noreferrer">
           历史版本与更新记录
           <ArrowUpRight :size="16" :stroke-width="2" />
@@ -153,11 +141,15 @@ async function copy(value, key) {
   text-align: right;
 }
 
+.ios-link { text-decoration: underline; text-underline-offset: 4px; }
+.dl-card--blue { --card-accent: #589be9; --card-accent-soft: #589be91a; }
+.ios-link { color: var(--card-accent, var(--accent)); }
+
 .download-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .dl-card {
@@ -172,6 +164,23 @@ async function copy(value, key) {
   background: var(--surface);
   box-shadow: var(--shadow-soft);
   transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+@media (min-width: 1061px) {
+  @supports (grid-template-rows: subgrid) {
+    .dl-card {
+      display: grid;
+      grid-row: span 6;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dl-card .dl-specs {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 1fr auto auto;
+    }
+  }
 }
 
 .dl-card--gold {
@@ -272,6 +281,8 @@ async function copy(value, key) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.spec-row dd.mono { white-space: normal; overflow-wrap: anywhere; }
 
 .copy-inline {
   position: relative;
@@ -376,7 +387,7 @@ async function copy(value, key) {
   color: var(--accent);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1060px) {
   .section-head {
     flex-direction: column;
     align-items: flex-start;

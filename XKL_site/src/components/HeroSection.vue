@@ -9,15 +9,8 @@ import { assetUrl } from '@/utils/asset'
   <section id="home" class="section section--hero hero">
     <div class="shell hero-grid">
       <div class="hero-copy">
-        <span class="eyebrow"><span class="status-dot"></span>夏克里助手 · 记录只存本机</span>
-        <h1 class="display">
-          抽卡记录，<br />
-          <span class="accent-word">看得明明白白。</span>
-        </h1>
-        <p class="lead hero-lead">
-          从口袋里的手机，到桌面上的电脑。<br class="lead-break" />
-          五个池子的抽数、保底与出金，一次算清。
-        </p>
+        <h1 class="display">夏克里助手</h1>
+        <p class="lead hero-lead">《少女前线 2：追放》抽卡记录与保底统计</p>
         <div class="hero-actions">
           <a class="btn btn--primary btn--lg" href="#download">
             <Download :size="19" :stroke-width="2.2" />
@@ -25,14 +18,8 @@ import { assetUrl } from '@/utils/asset'
           </a>
           <a class="btn btn--ghost btn--lg" :href="GUIDE_URL" target="_blank" rel="noopener noreferrer">
             <PlayCircle :size="19" :stroke-width="2" />
-            看视频教程
+            电脑版视频教程
           </a>
-        </div>
-        <div class="hero-meta">
-          <span>免费使用</span>
-          <span>双端支持</span>
-          <span>检查更新</span>
-          <span>分享长图</span>
         </div>
       </div>
 

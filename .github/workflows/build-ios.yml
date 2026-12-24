@@ -1,0 +1,57 @@
+name: Build iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/ios-ipa]
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: XKL_ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.4'
+          cache: true
+      - name: Verify Flutter project
+        run: |
+          xcodebuild -version
+          flutter --version
+          mkdir -p assets
+          cp ../json/ssr.json assets/ssr.json
+          cp ../json/non_ssr.json assets/non_ssr.json
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          if [ -d test ]; then flutter test --no-pub; fi
+      - name: Build unsigned device archive
+        run: |
+          set -euo pipefail
+          flutter build ios --release --no-pub --no-codesign
+          mkdir Payload
+          ditto build/ios/iphoneos/Runner.app Payload/Runner.app
+          app=Payload/Runner.app
+          test -x "$app/Runner"
+          test -s "$app/Frameworks/App.framework/flutter_assets/assets/ssr.json"
+          plutil -lint "$app/Info.plist"
+          while IFS= read -r -d '' framework; do
+            codesign --force --sign - --preserve-metadata=identifier,entitlements "$framework"
+          done < <(find "$app/Frameworks" -depth -type d -name '*.framework' -print0)
+          zip -qry gf2gacha_XKL_ios_no_sign.ipa Payload
+          unzip -tq gf2gacha_XKL_ios_no_sign.ipa
+          shasum -a 256 gf2gacha_XKL_ios_no_sign.ipa > gf2gacha_XKL_ios_no_sign.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xkl-ios-unsigned
+          path: XKL_ios/gf2gacha_XKL_ios_no_sign.ipa*
+          if-no-files-found: error
+          retention-days: 14

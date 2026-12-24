@@ -1,28 +1,25 @@
 <script setup>
 import { ArrowUpRight, BookOpen, MessageSquareWarning, PlayCircle } from '@lucide/vue'
 
-import { GUIDE_URL, RELEASES_URL, REPO_URL, platforms } from '@/data/releases'
+import { GUIDE_URL, REPO_URL, platforms } from '@/data/releases'
 
 const helpLinks = [
   {
     icon: PlayCircle,
-    label: '需要一点指引？',
-    action: '打开视频教程',
+    action: '电脑版视频教程',
     href: GUIDE_URL,
     external: true,
   },
   {
     icon: MessageSquareWarning,
-    label: '遇到问题想反馈？',
-    action: '去 GitHub 提 Issue',
-    href: `${REPO_URL}/issues`,
+    action: '需求与反馈 · B 站私信',
+    href: 'https://space.bilibili.com/269918315',
     external: true,
   },
   {
     icon: BookOpen,
-    label: '想看实现细节？',
-    action: '浏览源代码与说明',
-    href: RELEASES_URL,
+    action: '项目源码',
+    href: REPO_URL,
     external: true,
   },
 ]
@@ -31,20 +28,7 @@ const helpLinks = [
 <template>
   <section id="guide" class="section guide">
     <div class="shell">
-      <div class="section-head">
-        <div>
-          <span class="eyebrow">HOW TO START</span>
-          <h2 class="section-title">
-            三步，<br />
-            拿到你的记录。
-          </h2>
-        </div>
-        <p class="lead section-lead">
-          两个版本的操作方式不一样，选自己那台设备照着做就行。<br />
-          第一次配置完，之后每次只用点一下。
-        </p>
-      </div>
-
+      <h2 class="section-title">使用教程</h2>
       <div class="guide-grid">
         <article v-for="item in platforms" :key="item.id" class="guide-col">
           <header class="guide-head">
@@ -57,9 +41,11 @@ const helpLinks = [
               <span class="step-text">{{ step }}</span>
             </li>
           </ol>
+          <a v-if="item.id === 'ios'" class="ios-link" href="./ios.html">iOS 侧载与续签教程 →</a>
         </article>
       </div>
 
+      <p class="feedback">有功能建议或遇到问题，欢迎在 <a :href="GUIDE_URL" target="_blank" rel="noopener noreferrer">B 站视频评论区</a> 留言，或<a href="https://space.bilibili.com/269918315" target="_blank" rel="noopener noreferrer">私信我的 B 站账号</a>。</p>
       <div class="help-links">
         <a
           v-for="link in helpLinks"
@@ -71,7 +57,6 @@ const helpLinks = [
         >
           <span class="help-icon"><component :is="link.icon" :size="18" :stroke-width="2" /></span>
           <span class="help-text">
-            {{ link.label }}
             <strong>{{ link.action }}</strong>
           </span>
           <ArrowUpRight :size="17" :stroke-width="2" />
@@ -103,9 +88,11 @@ const helpLinks = [
   text-align: right;
 }
 
+.ios-link { display: inline-block; margin-top: 16px; color: var(--accent); }
 .guide-grid {
+  margin-top: 24px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -117,6 +104,7 @@ const helpLinks = [
 }
 
 .guide-head {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -134,7 +122,7 @@ const helpLinks = [
   color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .guide-steps {
@@ -165,6 +153,9 @@ const helpLinks = [
   color: var(--text-dim);
   font-size: 14.5px;
 }
+
+.feedback { margin-top: 24px; }
+.feedback a { color: var(--accent-bright); text-decoration: underline; text-underline-offset: 3px; }
 
 .help-links {
   display: grid;
@@ -221,7 +212,7 @@ const helpLinks = [
   flex-shrink: 0;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1060px) {
   .section-head {
     flex-direction: column;
     align-items: flex-start;

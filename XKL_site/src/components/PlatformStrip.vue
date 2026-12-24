@@ -18,7 +18,7 @@ function pick(id) {
 <template>
   <div class="strip">
     <div class="shell strip-inner">
-      <span class="strip-label">在你喜欢的设备上</span>
+      <span class="strip-label">选择平台</span>
       <div class="strip-links">
         <a
           v-for="item in platforms"

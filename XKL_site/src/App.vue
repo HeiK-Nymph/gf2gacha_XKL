@@ -8,7 +8,6 @@ import HeroSection from '@/components/HeroSection.vue'
 import PlatformStrip from '@/components/PlatformStrip.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
-import StartSection from '@/components/StartSection.vue'
 import { loadReleases, useReleases } from '@/composables/useReleases'
 
 const THEME_KEY = 'xkl-theme'
@@ -71,6 +70,13 @@ onMounted(() => {
   }
   applyTheme(saved === 'light' ? 'light' : 'dark')
   loadReleases()
+  if (window.location.hash === '#ios-guide') {
+    window.location.replace('./ios.html')
+    return
+  }
+  if (window.location.hash === '#dl-ios') {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }
   document.addEventListener('click', onPageClick)
 })
 
@@ -88,7 +94,6 @@ onBeforeUnmount(() => {
     <DownloadSection :releases="releases" :highlight="highlight" />
     <FeatureGrid />
     <GuideSection />
-    <StartSection />
   </main>
   <SiteFooter />
 </template>
