@@ -12,5 +12,15 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let channel = FlutterMethodChannel(name: "xkl/key", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "copy", let key = call.arguments as? String else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      UIPasteboard.general.setItems([["public.utf8-plain-text": key]],
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+      result(nil)
+    }
   }
 }

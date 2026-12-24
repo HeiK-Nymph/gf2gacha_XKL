@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xkl_ios/main.dart';
+import 'package:xkl_ios/community.dart';
+import 'package:xkl_ios/notices.dart';
 import 'package:xkl_ios/login.dart';
 import 'package:xkl_ios/official.dart';
 import 'package:xkl_ios/records.dart';
@@ -45,6 +47,64 @@ Official fake(Json Function(RequestOptions) respond) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('小保底排除大保底、常驻池，跨池重置', () {
+    Hit hit(bool miss) =>
+        (draw: const Draw(1, 2, 3), name: '测试', cost: 1, offRate: miss);
+    final chances = Chances()
+      ..addPool(3, [hit(true), hit(false), hit(true)])
+      ..addPool(4, [hit(false)])
+      ..addPool(1, [hit(false)]);
+    expect(chances.attempts, 3);
+    expect(chances.misses, 2);
+  });
+  test('钥匙与安卓格式一致', () {
+    final value = miniKey('12345', 'sample');
+    expect(value, startsWith('XKL1.'));
+    expect(
+      jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(value.substring(5)))),
+      ),
+      {
+        'version': 1,
+        'uid': '12345',
+        'credential': 'sample',
+        'game_channel_id': 5,
+      },
+    );
+    expect(() => miniKey('12345', 'sample\n'), throwsFormatException);
+  });
+  test('公告按时间过滤和排序', () {
+    final raw = jsonEncode({
+      'announcements': [
+        for (final time in [1, 2, 3, 4])
+          {
+            'id': '$time',
+            'title': '图片',
+            'images': ['images/image.jpg'],
+            'active': true,
+            'published_at': time,
+            'expires_at': time == 1 ? 3 : 0,
+          },
+      ],
+    });
+    expect(activeNotices(raw, 3).map((entry) => entry['id']), ['3', '2']);
+  });
+  test('价格变化时不发兑换请求', () async {
+    final item = {'exchange_id': 1, 'use_score': 20, 'max_exchange_count': 1};
+    final client = fake((request) {
+      expect(request.path, endsWith('exchange_list'));
+      return {
+        'Code': 0,
+        'data': {
+          'list': [item],
+        },
+      };
+    }).client;
+    await expectLater(
+      Community('sample', transport: client).redeem({...item, 'use_score': 10}),
+      throwsA(isA<RequestFailure>()),
+    );
+  });
   tearDown(() {
     rootBundle.evict('assets/ssr.json');
     rootBundle.evict('assets/non_ssr.json');
@@ -90,6 +150,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('UID 101'), findsOneWidget);
     expect(find.textContaining('1 次 SSR'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('五池总览'));
+    await tester.pumpAndSettle();
+    expect(find.text('分享总览'), findsOneWidget);
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('UID 101'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('UID 202').last);
@@ -183,7 +250,7 @@ void main() {
     );
     expect(
       catalog.analyze(3, [const Draw(1, 1013, 1), const Draw(1, 9, 1)]).pity,
-      1,
+      0,
     );
     await tester.pumpWidget(MaterialApp(home: Demo(catalog)));
     await tester.pumpAndSettle();

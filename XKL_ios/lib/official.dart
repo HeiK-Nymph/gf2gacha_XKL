@@ -55,13 +55,18 @@ class Official {
     };
   }
 
-  Future<Json> post(String url, Json body, {String? token}) async {
+  Future<Json> post(
+    String url,
+    Json body, {
+    String? token,
+    bool jsonBody = false,
+  }) async {
     try {
       final response = await client.post(
         url,
         data: body,
         options: Options(
-          contentType: token == null
+          contentType: token == null || jsonBody
               ? Headers.jsonContentType
               : Headers.formUrlEncodedContentType,
           headers: {
@@ -116,6 +121,21 @@ class Official {
     final token = data['access_token'] as String;
     if (token.isEmpty) throw const RequestFailure('登录未返回凭证');
     return (uid: validUid(data['uid']), token: token);
+  }
+
+  Future<void> verify(String uid, String token) async {
+    final info = await post(
+      'https://gf2-zoneinfo.sunborngame.com/account/info?game_channel_id=5&type_id=3',
+      {},
+      token: token,
+      jsonBody: true,
+    );
+    if ('${info['data']?['uid']}' != uid) throw SessionExpired();
+    await post(
+      'https://gf2-gacha-record.sunborngame.com/list?game_channel_id=5&type_id=3',
+      {'type_id': '3', 'limit': '20'},
+      token: token,
+    );
   }
 
   Future<History> fetch(String token, void Function(String) progress) async {

@@ -4,12 +4,15 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'catalog_sync.dart';
+import 'community.dart';
+import 'notices.dart';
 import 'login.dart';
 import 'official.dart';
 import 'records.dart';
@@ -39,7 +42,7 @@ class Assistant extends StatelessWidget {
         border: OutlineInputBorder(),
       ),
     ),
-    home: const Home(),
+    home: const Home(showNotices: true),
   );
 }
 
@@ -47,7 +50,9 @@ class Home extends StatefulWidget {
   final Future<Store> Function() openStore;
   final Future<Release?> Function() checkRelease;
   final CatalogFetch fetchCatalog;
+  final bool showNotices;
   const Home({
+    this.showNotices = false,
     super.key,
     this.openStore = Store.open,
     this.checkRelease = Release.check,
@@ -96,6 +101,9 @@ class _HomeState extends State<Home> {
       if (!mounted) return;
       setState(() => autoCheck = preferences.getBool('autoCheck') ?? true);
       if (autoCheck) await checkUpdates(manual: false);
+      if (mounted && widget.showNotices && status == null) {
+        await notices(context);
+      }
     });
   }
 
@@ -237,14 +245,61 @@ class _HomeState extends State<Home> {
     accounts = await store.accounts();
   }
 
-  Future<void> share(bool image) async {
+  Future<void> accountTool(bool export) async {
+    final uid = current!.uid;
+    final key = 'community.$uid';
+    final api = Community(export ? null : await store.secure.read(key: key));
+    if (api.token == null) {
+      if (!await confirm(
+        export ? '复制小程序钥匙' : '绑定官服社区',
+        export
+            ? '钥匙包含 UID $uid 的登录凭证，仅粘贴到可信小程序，切勿转发。iOS 剪贴板将在两分钟后过期。'
+            : '使用 UID $uid 的游戏凭证向官方社区换取授权，保存在本机。',
+      )) {
+        return;
+      }
+      final token = await store.secure.read(key: 'token.$uid');
+      try {
+        if (token == null) throw SessionExpired();
+        await Official(await store.device()).verify(uid, token);
+      } on SessionExpired {
+        await store.secure.delete(key: 'token.$uid');
+        if (await confirm('需要登录', '重新登录后请再次选择该功能。')) await update();
+        return;
+      }
+      if (export) {
+        final value = miniKey(uid, token);
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          await const MethodChannel('xkl/key')
+              .invokeMethod<void>('copy', value);
+        } else {
+          await Clipboard.setData(ClipboardData(text: value));
+        }
+        toast('已复制，请勿转发');
+        return;
+      }
+      await store.secure.write(key: key, value: await api.bind(token));
+    }
+    if (!mounted) return;
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CommunityPage(api, uid, () => store.secure.delete(key: key)),
+      ),
+    );
+    if (result != null) toast(result);
+  }
+
+  Future<void> share(bool image, {GlobalKey? summary}) async {
     final uid = current!.uid;
     late Uint8List bytes;
     if (image) {
-      scroll.jumpTo(0);
+      if (summary == null) scroll.jumpTo(0);
       await WidgetsBinding.instance.endOfFrame;
       final boundary =
-          card.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          (summary ?? card).currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
       final bitmap = await boundary.toImage(pixelRatio: 3);
       try {
         bytes = (await bitmap.toByteData(format: ui.ImageByteFormat.png))!
@@ -271,6 +326,80 @@ class _HomeState extends State<Home> {
         ],
         fileNameOverrides: [image ? 'xkl-summary.png' : 'xkl-$uid.json'],
         sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
+
+  Future<void> overview() async {
+    final capture = GlobalKey();
+    final chances = Chances();
+    int total = 0, count = 0;
+    final rows = <Widget>[];
+    for (final entry in pools.entries) {
+      final draws = current!.records[entry.key] ?? <Draw>[];
+      final stats = catalog.analyze(entry.key, draws);
+      chances.addPool(entry.key, stats.hits);
+      count += stats.hits.length;
+      total += draws.length;
+      rows.add(
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.value),
+          subtitle: Text('${draws.length} 抽 · 已垫 ${stats.pity}'),
+          trailing: Text(
+            '${stats.hits.length} SSR',
+            style: const TextStyle(color: gold),
+          ),
+        ),
+      );
+    }
+    bool sharing = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: SingleChildScrollView(
+          child: RepaintBoundary(
+            key: capture,
+            child: Container(
+              color: const Color(0xff17171c),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('夏克里助手   /   五池总览', style: TextStyle(color: gold)),
+                  Text(
+                    '$total 抽 · $count SSR',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  Text(chances.label),
+                  const Divider(),
+                  ...rows,
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('关闭'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              if (sharing) return;
+              sharing = true;
+              try {
+                await share(true, summary: capture);
+              } catch (_) {
+                toast('分享失败');
+              } finally {
+                sharing = false;
+              }
+            },
+            child: const Text('分享总览'),
+          ),
+        ],
       ),
     );
   }
@@ -305,6 +434,12 @@ class _HomeState extends State<Home> {
             PopupMenuButton<String>(
               enabled: !busy,
               onSelected: (choice) {
+                if (choice == '助手公告') {
+                  run(choice, () => notices(context, manual: true));
+                }
+                if (choice == '官服社区') run(choice, () => accountTool(false));
+                if (choice == '小程序钥匙') run(choice, () => accountTool(true));
+                if (choice == '五池总览') overview();
                 if (choice == '同步游戏数据') {
                   run(choice, () => refreshCatalog(manual: true));
                 }
@@ -332,6 +467,8 @@ class _HomeState extends State<Home> {
                   child: const Text('启动时检查更新'),
                 ),
                 for (final label in [
+                  '助手公告',
+                  if (current != null) ...['官服社区', '小程序钥匙', '五池总览'],
                   '同步游戏数据',
                   '导入备份',
                   if (current != null) ...['导出备份', '删除账号'],
@@ -552,8 +689,15 @@ class RecordView extends StatelessWidget {
         if (index == 0) {
           return RepaintBoundary(
             key: cardKey,
-            child: ColoredBox(
-              color: const Color(0xff17171c),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xff38302a), Color(0xff17171c)],
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: const Color(0xff68583f)),
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
@@ -572,6 +716,11 @@ class RecordView extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     Text('已垫 ${stats.pity} 抽     平均 $average 抽 / SSR'),
+                    if (pool != 1)
+                      Text(
+                        (Chances()..addPool(pool, hits)).label,
+                        style: const TextStyle(color: gold),
+                      ),
                     const Divider(height: 28),
                     if (hits.isEmpty)
                       const Text('暂无 SSR 记录')
@@ -620,9 +769,28 @@ class RecordView extends StatelessWidget {
           );
         }
         if (index == 1) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Text(records.isEmpty ? '暂无记录，刷新后查看' : '全部记录 · 按时间倒序'),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hits.isNotEmpty)
+                ExpansionTile(
+                  title: Text('全部 SSR · ${hits.length} 次'),
+                  children: [
+                    for (final hit in hits)
+                      ListTile(
+                        title: Text(hit.name),
+                        subtitle: Text(date(hit.draw)),
+                        trailing: Text(
+                          '${hit.cost} 抽${hit.offRate ? " · 歪" : ""}',
+                        ),
+                      ),
+                  ],
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text(records.isEmpty ? '暂无记录，刷新后查看' : '全部记录 · 按时间倒序'),
+              ),
+            ],
           );
         }
         final draw = records[index - 2];

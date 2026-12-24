@@ -87,6 +87,43 @@ class Archive {
 
 typedef Hit = ({Draw draw, String name, int cost, bool offRate});
 
+class Chances {
+  int attempts = 0, misses = 0;
+  void addPool(int pool, Iterable<Hit> hits) {
+    if (pool == 1) return;
+    bool guaranteed = false;
+    for (final hit in hits.toList().reversed) {
+      if (hit.offRate) {
+        attempts++;
+        misses++;
+      } else if (!guaranteed) {
+        attempts++;
+      }
+      guaranteed = hit.offRate;
+    }
+  }
+
+  String get label => attempts == 0
+      ? '小保底 · 暂无样本'
+      : '小保底不歪率 ${((attempts - misses) * 100 / attempts).toStringAsFixed(1)}% · 歪 $misses/$attempts';
+}
+
+String miniKey(String uid, String token) {
+  if (!RegExp(r'^\d{4,32}$').hasMatch(uid) ||
+      token.trim().isEmpty ||
+      token.length > 4096 ||
+      token.contains(RegExp(r'[\r\n]'))) {
+    throw const FormatException();
+  }
+  final payload = jsonEncode({
+    'version': 1,
+    'uid': uid,
+    'credential': token,
+    'game_channel_id': 5,
+  });
+  return 'XKL1.${base64Url.encode(utf8.encode(payload)).replaceAll('=', '')}';
+}
+
 class Catalog {
   final Json data;
   final Map<String, String> ordinary;
@@ -105,7 +142,7 @@ class Catalog {
     final ordered = records.indexed.toList()
       ..sort((left, right) {
         final byTime = left.$2.time.compareTo(right.$2.time);
-        return byTime != 0 ? byTime : left.$1.compareTo(right.$1);
+        return byTime != 0 ? byTime : right.$1.compareTo(left.$1);
       });
     for (final entry in ordered) {
       final draw = entry.$2;

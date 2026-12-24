@@ -55,6 +55,7 @@ class Store {
 
   Future<void> remove(String uid) async {
     await secure.delete(key: 'token.$uid');
+    await secure.delete(key: 'community.$uid');
     await db.delete('accounts', where: 'uid=?', whereArgs: [uid]);
   }
 }
