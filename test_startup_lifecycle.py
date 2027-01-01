@@ -93,7 +93,9 @@ class StartupTests(unittest.TestCase):
         response = Mock()
         response.status_code = 200
         response.json.return_value = {"current_version": "999.0.0", "download_url": "https://example/update.zip"}
-        with patch.object(main.requests, 'Session') as session_cls, \
+        with patch.object(self.app, 'version', {'current_version': '1.1.17',
+                                                'version_url': 'https://example/version.json'}), \
+             patch.object(main.requests, 'Session') as session_cls, \
              patch.object(proxy, 'close_proxy') as close_proxy, \
              patch.object(self.app, 'enable_system_proxy') as enable_proxy:
             session = session_cls.return_value.__enter__.return_value
@@ -144,15 +146,39 @@ class StartupTests(unittest.TestCase):
             root = Path(tmp)
             (root / 'updater.exe').touch()
             self.app.window = types.SimpleNamespace(destroy=Mock())
+            self.app._pending_update = {
+                'latest_version': '2.0.0', 'download_url': 'https://example/native.zip',
+                'sha256': 'a' * 64, 'size': 123, 'target_build': 20000, 'revision': 1,
+            }
             with patch.object(main, '_app_root', return_value=root), \
-                 patch.object(main, '_write_update_state'), \
+                 patch.object(main, '_write_update_state') as write_state, \
                  patch.object(main.subprocess, 'Popen') as launch, \
                  patch.object(proxy, 'close_proxy') as close_proxy:
                 result = self.app.start_update()
             self.assertEqual(result['status'], 'success', result)
+            self.assertEqual(launch.call_args.args[0][-1], '--bridge-update')
             self.assertEqual(launch.call_args.kwargs['cwd'], str(root))
+            self.assertEqual(write_state.call_args.kwargs.get('mode'), 'bridge_latest')
             self.app.window.destroy.assert_called_once()
             close_proxy.assert_not_called()
+
+    def test_manual_rollback_removed_and_status_forces_false(self):
+        from pathlib import Path
+        self.assertFalse(hasattr(self.app, 'rollback_update'))
+        api = self.app._create_js_api()
+        self.assertFalse(hasattr(api, 'rollback_update'))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / '_internal_old').mkdir()
+            with patch.object(main, '_app_root', return_value=root), \
+                 patch.object(main, '_read_update_state', return_value={
+                     'phase': 'switched', 'can_rollback': True, 'from': '1.1.17', 'to': '1.1.18',
+                 }):
+                status = self.app.get_update_status()
+        self.assertEqual(status['status'], 'success')
+        self.assertFalse(status['can_rollback'])
+        self.assertEqual(status['phase'], 'switched')
+        self.assertTrue(status['needs_attention'])
 
     def test_proxy_only_enables_after_listening_and_stops_on_close(self):
         self._exercise_proxy(stop_before_ready=False)

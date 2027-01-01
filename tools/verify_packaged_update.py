@@ -54,11 +54,13 @@ def verify(package, previous):
                 server.shutdown()
                 thread.join()
         assert state["phase"] == "switched" and not marker.exists(), state
-        reason = 'test "quoted" reason'
-        state = run("--rollback", "--reason", reason)
-        assert state["phase"] == "rolled_back" and marker.exists(), state
-        assert state["error"] == reason, state
-        run("--help")
+        help_run = subprocess.run(
+            [root / "updater.exe", "--help"], cwd=root, env=env,
+            capture_output=True, text=True, errors="replace", timeout=60,
+        )
+        help_text = (help_run.stdout or "") + (help_run.stderr or "")
+        assert "--rollback" not in help_text, help_text
+        assert json.loads((internal / "logs/update_state.json").read_text("utf-8"))["phase"] == "switched"
         print("PASS", previous or package, "->", package)
 
 

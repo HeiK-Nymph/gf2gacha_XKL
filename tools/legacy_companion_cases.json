@@ -1,0 +1,240 @@
+{
+  "dll_bytes_utf8": "legacy-loader-fixture-bytes",
+  "dll_sha256": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e",
+  "cases": [
+    {
+      "name": "valid_format2",
+      "clean": true,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "valid_uppercase_digests",
+      "clean": true,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "WebView2Loader.dll": "175C450EF1B0406825D1CFE94B1BD47E5F2361206E81B6A4B8C514E7530D6F4E"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "missing_package_json",
+      "clean": false,
+      "manifest": null,
+      "dll": true
+    },
+    {
+      "name": "unrelated_package_json",
+      "clean": false,
+      "manifest": {
+        "name": "user-app",
+        "version": "1.0.0"
+      },
+      "dll": true
+    },
+    {
+      "name": "invalid_json",
+      "clean": false,
+      "manifest_raw": "{not json",
+      "dll": true
+    },
+    {
+      "name": "duplicate_key",
+      "clean": false,
+      "manifest_raw": "{\"package_format\":2,\"package_format\":2,\"current_version\":\"2.0.0\",\"channel\":\"stable\",\"build\":20000,\"files\":{\"gf2gacha_XKL.exe\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"WebView2Loader.dll\":\"175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e\"}}",
+      "dll": true
+    },
+    {
+      "name": "wrong_format",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 3,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "format_as_string",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": "2",
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "bad_version",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "empty_channel",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "zero_build",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 0,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "bool_build",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": true,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "empty_files",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {}
+      },
+      "dll": true
+    },
+    {
+      "name": "extra_file_key",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e",
+          "extra.txt": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "missing_exe_key",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "bad_digest_format",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "not-a-digest",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": true
+    },
+    {
+      "name": "missing_dll",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "175c450ef1b0406825d1cfe94b1bd47e5f2361206e81b6a4b8c514e7530d6f4e"
+        }
+      },
+      "dll": false
+    },
+    {
+      "name": "dll_digest_mismatch",
+      "clean": false,
+      "manifest": {
+        "current_version": "2.0.0",
+        "channel": "stable",
+        "build": 20000,
+        "package_format": 2,
+        "files": {
+          "gf2gacha_XKL.exe": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "WebView2Loader.dll": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      "dll": true
+    }
+  ]
+}

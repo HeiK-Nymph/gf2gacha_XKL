@@ -1,5 +1,7 @@
 {
-  "current_version": "1.1.17",
+  "current_version": "1.1.18",
+  "channel": "bridge",
+  "build": 10118,
   "version_url": "https://r2.gf2gacha-xkl.uk/version.json",
   "download_url": "https://r2.gf2gacha-xkl.uk/gf2gacha_XKL.zip"
 }

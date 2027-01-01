@@ -1,0 +1,24 @@
+{
+  "current_version": "1.1.18",
+  "channel": "bridge",
+  "build": 10118,
+  "download_url": "https://r2.gf2gacha-xkl.uk/releases/pc/bridge/1.1.18-10118.zip",
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "size": 100,
+  "update_info": "过渡 \"版本\" \\ 中文",
+  "latest": {
+    "enabled": true,
+    "current_version": "2.0.1",
+    "channel": "stable",
+    "build": 20001,
+    "min_bridge_build": 10118,
+    "package_format": 3,
+    "download_url": "https://r2.gf2gacha-xkl.uk/releases/pc/stable/2.0.1-20001.zip",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "size": 200,
+    "update_info": "Rust 后端与独立数据目录"
+  },
+  "revision": 50,
+  "key_id": "pc-1",
+  "signature": "2EVJLQL9iaKvPXkLyvgBiu2bYU+2gfSEKCl305pwMMDxUwGQjwhDMNVB4eTDEU9iC+ASzGQJNh3qV3YtP/0LBQ=="
+}

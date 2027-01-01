@@ -25,9 +25,8 @@ r"""
 6. **不走系统代理**（trust_env=False）：主程序会把系统代理指向自己的 mitmproxy，
    主程序被强杀后那个代理是死的，走它必然下载失败。
 7. 自己的日志写 logs/updater.log，进度写 logs/update_state.json，主程序下次
-   启动能据此提示"上次更新没走完"并支持一键回滚。
+   启动能据此提示"上次更新没走完"；手动回滚入口已取消，只保留自动失败回滚。
 
-手动回滚：updater.exe --rollback
 环境变量（仅本地演练用）：GF2XKL_APP_ROOT / GF2XKL_SKIP_LAUNCH /
 GF2XKL_WATCHDOG_SECONDS / GF2XKL_MIN_FILES / GF2XKL_MIN_INTERNAL_MB
 """
@@ -249,6 +248,8 @@ def check_update():
         return {"has_update": False, "error": f"环境验证失败: {error_msg}", "invalid_environment": True}
 
     local_data = json.loads((get_internal_path() / "version.json").read_text(encoding="utf-8"))
+    if local_data.get("channel") == "bridge":
+        return check_bridge_update(local_data)
     version_url = local_data.get("version_url", DEFAULT_VERSION_URL)
     log(f"[UPDATER] 本地版本: {local_version} | 检查地址: {version_url}")
     try:
@@ -271,6 +272,525 @@ def check_update():
         }
     log("[UPDATER] 当前已是最新版本")
     return {"has_update": False, "local_version": local_version, "remote_version": remote_version}
+
+
+# ============================================================
+# 桥接版：签名清单 / 第二跳原生更新
+# ============================================================
+def _local_version_data() -> dict:
+    try:
+        data = json.loads((get_internal_path() / "version.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _fetch_bridge_manifest():
+    from backend import pc_update
+
+    internal = get_internal_path()
+    local = _local_version_data()
+    local_version = local.get("current_version") or BRIDGE_FALLBACK_VERSION
+    local_build = local.get("build")
+    if type(local_build) is not int:
+        local_build = pc_update.BRIDGE_BUILD
+    version_url = local.get("version_url") or DEFAULT_VERSION_URL
+    log(f"[BRIDGE] 本地版本: {local_version} (build {local_build}) | 清单地址: {version_url}")
+    pubkey = pc_update.load_public_key(internal / f"{pc_update.KEY_ID}.pub")
+    raw = pc_update.fetch_manifest(version_url, timeout=15)
+    result = pc_update.evaluate_bridge_manifest(raw, pubkey, internal, local_version, local_build)
+    return result, local
+
+
+BRIDGE_FALLBACK_VERSION = "1.1.18"
+
+
+def check_bridge_update(local_data=None):
+    """校验签名清单并只读取 latest 入口；暂停清单已保存修订号。"""
+    from backend import pc_update
+
+    local_data = local_data or _local_version_data()
+    local_version = local_data.get("current_version") or BRIDGE_FALLBACK_VERSION
+    try:
+        result, _ = _fetch_bridge_manifest()
+    except pc_update.UpdateError as exc:
+        log(f"[BRIDGE] 清单校验失败({exc.code}): {exc.message}")
+        return {"has_update": False, "error": exc.message, "code": exc.code,
+                "local_version": local_version}
+    except Exception as exc:
+        log(f"[BRIDGE] 获取清单失败: {exc}")
+        return {"has_update": False, "error": str(exc), "code": "network",
+                "local_version": local_version}
+    if result.get("status") == "paused":
+        remote = (result.get("latest") or {}).get("current_version", "")
+        log("[BRIDGE] 签名清单为暂停状态，保留当前桥接版")
+        return {"has_update": False, "paused": True, "local_version": local_version,
+                "remote_version": remote, "revision": result.get("revision"),
+                "error": "更新已暂停"}
+    latest = result["latest"]
+    remote_version = latest["current_version"]
+    log(f"[BRIDGE] 目标版本: {remote_version} (build {latest['build']}, revision {result['revision']})")
+    if _version_tuple(remote_version) <= _version_tuple(local_version):
+        log("[BRIDGE] 目标版本未高于当前版本")
+        return {"has_update": False, "local_version": local_version,
+                "remote_version": remote_version, "revision": result.get("revision")}
+    return {
+        "has_update": True,
+        "local_version": local_version,
+        "remote_version": remote_version,
+        "target_build": latest["build"],
+        "revision": result.get("revision"),
+        "download_url": latest["download_url"],
+        "sha256": latest["sha256"],
+        "size": latest["size"],
+        "update_info": latest.get("update_info", ""),
+    }
+
+
+def _bridge_health_timeout() -> float:
+    try:
+        value = float(os.environ.get("GF2XKL_BRIDGE_HEALTH_SECONDS", "90") or 90)
+        return value if value > 0 else 90.0
+    except (TypeError, ValueError):
+        return 90.0
+
+
+def _relaunch_bridge():
+    if os.environ.get("GF2XKL_SKIP_LAUNCH", "").strip() == "1":
+        log("[BRIDGE] 跳过重新拉起桥接版（演练模式）")
+        return None
+    # 给旧主进程留出退出并释放单实例互斥体的时间
+    time.sleep(1.5)
+    log("[BRIDGE] 重新拉起桥接版主程序")
+    return launch_main_app()
+
+
+def _write_bridge_state(phase: str, **fields):
+    try:
+        write_state(phase=phase, **fields)
+    except Exception as exc:
+        log(f"[BRIDGE] 写桥接状态失败: {exc}")
+
+
+def _write_local_state(fields: dict):
+    from backend import pc_update
+
+    try:
+        pc_update.write_localappdata_state(fields)
+    except Exception as exc:
+        log(f"[BRIDGE] 写原生更新状态失败: {exc}")
+
+
+def _fail_bridge_update(journal, internal, txn_id, reason, *, keep_files=False, relaunch=True):
+    from backend import pc_update
+
+    log(f"[BRIDGE] 更新中止: {reason}")
+    try:
+        pc_update.clear_runonce()
+        if txn_id:
+            pc_update.remove_bridge_recovery(txn_id)
+    except Exception:
+        pass
+    _write_bridge_state("failed", error=reason)
+    if journal is not None:
+        journal["state"] = "failed"
+        journal["error"] = reason
+        try:
+            pc_update.write_journal(internal, journal)
+        except Exception as exc:
+            log(f"[BRIDGE] 写事务日志失败: {exc}")
+    if not keep_files and internal is not None and txn_id:
+        pc_update.cleanup_txn_files(internal, txn_id, keep_backup=keep_files)
+    if relaunch:
+        _relaunch_bridge()
+    return False
+
+
+def _wait_native_receipt(proc, txn_id, target_version, target_build, deadline, timeout):
+    from backend import pc_update
+
+    while True:
+        now = time.time()
+        state = pc_update.read_localappdata_state()
+        if (state.get("phase") == "ok"
+                and state.get("to") == target_version
+                and state.get("txn_id") == txn_id
+                and state.get("target_build") == target_build):
+            expires = state.get("receipt_deadline")
+            if expires is not None:
+                try:
+                    if now > float(expires):
+                        return False, "收到已过期的成功回执"
+                except (TypeError, ValueError):
+                    return False, "成功回执时间无效"
+            if now > deadline:
+                return False, "成功回执超过等待时限"
+            return True, "ok"
+        if proc is not None and proc.poll() is not None:
+            # 进程退出前可能刚写好回执，再读一次
+            state = pc_update.read_localappdata_state()
+            if (state.get("phase") == "ok"
+                    and state.get("to") == target_version
+                    and state.get("txn_id") == txn_id
+                    and state.get("target_build") == target_build
+                    and time.time() <= deadline):
+                return True, "ok"
+            return False, f"新版本进程提前退出（退出码 {proc.returncode}）"
+        if now >= deadline:
+            return False, f"新版本 {int(timeout)} 秒内未返回成功回执"
+        time.sleep(0.5)
+
+
+def run_bridge_update():
+    """第二跳：验签清单 -> 下载校验原生包 -> 备份切换 -> 健康检查/回滚。"""
+    from backend import pc_update
+
+    app_root = get_app_root_path()
+    internal = get_internal_path()
+    log("=" * 50)
+    log("[BRIDGE] 开始桥接版升级流程（第二跳）")
+    log(f"[BRIDGE] 安装根目录: {app_root}")
+
+    try:
+        recovered = pc_update.recover_interrupted(app_root, internal, log=log)
+        if recovered.get("recovered"):
+            log(f"[BRIDGE] 启动前已恢复中断事务: {recovered.get('txn_id')}")
+    except Exception as exc:
+        log(f"[BRIDGE] 恢复历史事务失败: {exc}")
+
+    try:
+        result, local_data = _fetch_bridge_manifest()
+    except pc_update.UpdateError as exc:
+        log(f"[BRIDGE] 清单校验失败({exc.code}): {exc.message}")
+        return _fail_bridge_update(None, internal, None, f"更新清单校验失败: {exc.message}")
+    except Exception as exc:
+        log(f"[BRIDGE] 获取清单失败: {exc}")
+        return _fail_bridge_update(None, internal, None, f"检查更新失败: {exc}")
+
+    if result.get("status") == "paused":
+        log("[BRIDGE] 更新已暂停，桥接版保持可用")
+        _write_bridge_state("ok", error="", message="更新已暂停")
+        _relaunch_bridge()
+        return False
+
+    latest = result["latest"]
+    target_version = latest["current_version"]
+    target_build = latest["build"]
+    local_version = local_data.get("current_version") or BRIDGE_FALLBACK_VERSION
+    log(f"[BRIDGE] 目标版本 {target_version} (build {target_build}, revision {result['revision']})")
+
+    try:
+        free = shutil.disk_usage(app_root).free
+        if free < int(latest["size"]) + 64 * 1024 * 1024:
+            raise pc_update.UpdateError("no_space", "安装目录所在磁盘剩余空间不足")
+    except pc_update.UpdateError as exc:
+        return _fail_bridge_update(None, internal, None, exc.message)
+    except OSError:
+        pass
+
+    txn_id = pc_update.new_txn_id()
+    journal = {
+        "txn_id": txn_id,
+        "state": "downloading",
+        "from": local_version,
+        "target_version": target_version,
+        "target_build": target_build,
+        "revision": result["revision"],
+        "sha256": latest["sha256"],
+        "size": latest["size"],
+        "backups": [],
+        "installed": [],
+        "removed": [],
+        "steps": [],
+        "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    try:
+        pc_update.write_journal(internal, journal)
+    except Exception as exc:
+        return _fail_bridge_update(None, internal, None, f"写事务日志失败: {exc}")
+    _write_bridge_state(
+        "downloading", mode="bridge_latest", **{
+            "from": local_version, "to": target_version,
+            "target_build": target_build, "txn_id": txn_id,
+            "revision": result["revision"], "download_url": latest["download_url"],
+            "sha256": latest["sha256"], "size": latest["size"], "error": "",
+        },
+    )
+
+    txn_dir = pc_update.txn_dir(internal, txn_id)
+    zip_path = txn_dir / "package.zip"
+    downloaded = False
+    for attempt in (1, 2):
+        if download_file(latest["download_url"], zip_path, latest["sha256"], latest["size"]):
+            downloaded = True
+            break
+        log(f"[BRIDGE] 下载或摘要校验失败（第 {attempt}/2 次）")
+    if not downloaded:
+        return _fail_bridge_update(journal, internal, txn_id, "下载或摘要校验失败")
+
+    _write_bridge_state("verified", mode="bridge_latest", to=target_version,
+                        target_build=target_build, txn_id=txn_id, error="")
+    journal["state"] = "verified"
+    journal["steps"].append({"step": "downloaded", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    pc_update.write_journal(internal, journal)
+
+    staging_dir = txn_dir / "staging"
+    try:
+        pc_update.validate_and_extract_native(zip_path, latest, staging_dir)
+    except pc_update.UpdateError as exc:
+        return _fail_bridge_update(journal, internal, txn_id, f"更新包校验失败: {exc.message}")
+
+    # 切换前再次确认签名清单：暂停/变更/无法确认都不得继续
+    try:
+        recheck, _ = _fetch_bridge_manifest()
+    except Exception as exc:
+        return _fail_bridge_update(journal, internal, txn_id, f"切换前清单复核失败: {exc}")
+    if recheck.get("status") != "ok":
+        return _fail_bridge_update(journal, internal, txn_id, "切换前确认：更新已暂停")
+    confirmed = recheck["latest"]
+    for field in ("current_version", "build", "channel", "package_format",
+                  "sha256", "size", "download_url"):
+        if confirmed.get(field) != latest.get(field):
+            return _fail_bridge_update(journal, internal, txn_id, "切换前确认：目标包已变更")
+
+    backup_dir = txn_dir / "backup"
+    package_format = latest.get("package_format")
+    if package_format == 3:
+        legacy = pc_update.legacy_native_files(app_root)
+    else:
+        legacy = {"files": [], "reason": ""}
+    legacy_files = legacy["files"]
+    journal["legacy"] = legacy
+    if legacy.get("reason"):
+        log(f"[BRIDGE] 保留同名文件，不按旧版伴随文件清理: {legacy['reason']}")
+    backup_names = (
+        ["gf2gacha_XKL.exe", *legacy_files] if package_format == 3 else list(pc_update.NATIVE_FILES)
+    )
+    try:
+        records = pc_update.backup_target_files(app_root, backup_dir, backup_names)
+    except pc_update.UpdateError as exc:
+        return _fail_bridge_update(journal, internal, txn_id, f"备份目标文件失败: {exc.message}")
+    journal["backups"] = records
+    confirmed_legacy = [
+        name for name in legacy_files
+        if any(r.get("name") == name and r.get("existed") for r in records)
+    ]
+    journal["legacy"]["confirmed"] = confirmed_legacy
+    journal["state"] = "backed_up"
+    journal["steps"].append({"step": "backed_up", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    pc_update.write_journal(internal, journal)
+    _write_bridge_state("backed_up", mode="bridge_latest", to=target_version,
+                        target_build=target_build, txn_id=txn_id, error="")
+
+    timeout = _bridge_health_timeout()
+    deadline = time.time() + timeout
+    proc = None
+    failed_reason = None
+    try:
+        journal["state"] = "installing"
+        pc_update.write_journal(internal, journal)
+        _write_bridge_state("installing", mode="bridge_latest", to=target_version,
+                            target_build=target_build, txn_id=txn_id, error="")
+        if package_format == 2:
+            for name in ("WebView2Loader.dll", "package.json"):
+                pc_update.install_staged_file(staging_dir, app_root / name)
+                journal["installed"].append(name)
+        else:
+            for name in confirmed_legacy:
+                target = app_root / name
+                if target.exists():
+                    target.unlink()
+                    journal.setdefault("removed", []).append(name)
+        try:
+            recovery = pc_update.prepare_bridge_recovery(app_root, txn_id)
+            if recovery is not None:
+                log("[BRIDGE] 已准备安装目录外恢复程序并登记 RunOnce")
+        except Exception as exc:
+            raise RuntimeError(f"准备恢复程序失败: {exc}") from exc
+        # 写 switched 状态（原生版据此确认本次事务，前端启动后写 ok）
+        switched = {
+            "phase": "switched",
+            "from": local_version,
+            "to": target_version,
+            "target_build": target_build,
+            "txn_id": txn_id,
+            "receipt_deadline": deadline,
+            "error": "",
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        _write_local_state(switched)
+        _write_bridge_state("switched", mode="bridge_latest", **{
+            "from": local_version, "to": target_version, "target_build": target_build,
+            "txn_id": txn_id, "error": "",
+        })
+        journal["state"] = "switched"
+        journal["steps"].append({"step": "switched_files", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        pc_update.write_journal(internal, journal)
+        # 主程序 EXE 最后替换；此前中断时桥接版仍可启动并恢复
+        pc_update.install_staged_file(staging_dir, app_root / "gf2gacha_XKL.exe")
+        journal["installed"].append("gf2gacha_XKL.exe")
+        journal["state"] = "health_check"
+        journal["steps"].append({"step": "exe_installed", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        pc_update.write_journal(internal, journal)
+    except Exception as exc:
+        failed_reason = f"安装切换失败: {exc}"
+        log(f"[BRIDGE] {failed_reason}")
+    else:
+        try:
+            log("[BRIDGE] 启动原生版并等待成功回执...")
+            proc = subprocess.Popen(
+                [str(app_root / "gf2gacha_XKL.exe")],
+                cwd=str(app_root),
+                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+            )
+        except Exception as exc:
+            failed_reason = f"启动原生版失败: {exc}"
+            log(f"[BRIDGE] {failed_reason}")
+        else:
+            ok, reason = _wait_native_receipt(proc, txn_id, target_version, target_build, deadline, timeout)
+            if ok:
+                journal["state"] = "committed"
+                journal["steps"].append({"step": "committed", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+                pc_update.write_journal(internal, journal)
+                write_state(phase="ok", mode="bridge_latest", to=target_version,
+                            target_build=target_build, txn_id=txn_id, error="")
+                pc_update.cleanup_txn_files(internal, txn_id, keep_backup=False)
+                pc_update.clear_runonce()
+                pc_update.remove_bridge_recovery(txn_id)
+                log("[BRIDGE] 原生版健康检查通过，第二跳完成")
+                return True
+            failed_reason = reason
+            log(f"[BRIDGE] 健康检查失败: {failed_reason}")
+
+    # 失败：停止候选进程并恢复旧桥接版
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=10)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+    rollback_errors = pc_update.restore_target_files(app_root, records)
+    if rollback_errors:
+        detail = "；".join(rollback_errors)
+        log(f"[BRIDGE] 回滚恢复失败，备份与恢复登记保留在 {backup_dir}: {detail}")
+        journal["state"] = "rollback_failed"
+        journal["error"] = f"{failed_reason}；回滚失败: {detail}"
+        journal["rollback_errors"] = rollback_errors
+        journal["steps"].append({"step": "rollback_failed", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        pc_update.write_journal(internal, journal)
+        pc_update.cleanup_txn_files(internal, txn_id, keep_backup=True)
+        _write_bridge_state("failed", mode="bridge_latest", to=target_version,
+                            target_build=target_build, txn_id=txn_id,
+                            error=journal["error"])
+        _write_local_state({"phase": "failed", "from": local_version, "to": target_version,
+                            "target_build": target_build, "txn_id": txn_id,
+                            "error": journal["error"],
+                            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+        return False
+
+    pc_update.clear_runonce()
+    pc_update.remove_bridge_recovery(txn_id)
+    journal["state"] = "rolled_back"
+    journal["error"] = failed_reason
+    journal["steps"].append({"step": "rolled_back", "at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    pc_update.write_journal(internal, journal)
+    pc_update.cleanup_txn_files(internal, txn_id, keep_backup=True)
+    # 清理成功后删除备份，但保留事务日志
+    try:
+        shutil.rmtree(txn_dir / "backup", ignore_errors=True)
+    except OSError:
+        pass
+    _write_bridge_state("rolled_back", mode="bridge_latest", to=target_version,
+                        target_build=target_build, txn_id=txn_id, error=failed_reason)
+    _write_local_state({"phase": "rolled_back", "from": local_version, "to": target_version,
+                        "target_build": target_build, "txn_id": txn_id,
+                        "error": failed_reason,
+                        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S")})
+    log(f"[BRIDGE] 已回滚到桥接版: {failed_reason}")
+    _relaunch_bridge()
+    return False
+
+
+def run_bridge_recovery(app_root: str, txn_id: str):
+    """RunOnce 恢复入口：在安装目录外独立恢复被中断的第二跳事务。"""
+    from backend import pc_update
+
+    root = Path(app_root)
+    internal = root / "_internal"
+    log("=" * 50)
+    log(f"[BRIDGE] 启动恢复事务 {txn_id}")
+    journal = pc_update.load_journal(internal, txn_id)
+    if journal is None:
+        log("[BRIDGE] 找不到事务日志，无法恢复")
+        pc_update.clear_runonce()
+        return False
+    state = pc_update.read_localappdata_state()
+    committed = (
+        state.get("phase") == "ok"
+        and state.get("txn_id") == txn_id
+        and state.get("to") == journal.get("target_version")
+        and (state.get("target_build") in (None, journal.get("target_build")))
+    )
+    if committed:
+        journal["state"] = "committed"
+        pc_update.write_journal(internal, journal)
+        pc_update.cleanup_txn_files(internal, txn_id, keep_backup=False)
+        pc_update.clear_runonce()
+        pc_update.remove_bridge_recovery(txn_id, delay=True)
+        log("[BRIDGE] 检测到原生版已成功启动，提交事务并清理")
+        return False
+    errors = pc_update.restore_target_files(root, journal.get("backups") or [])
+    if errors:
+        # 恢复再次中断/失败：保留备份、恢复副本与 RunOnce，下次登录或启动继续重试。
+        detail = f"RunOnce 恢复失败（保留备份重试）: {'；'.join(errors)}"
+        journal["rollback_errors"] = errors
+        journal["recovery_failed_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        pc_update.write_journal(internal, journal)
+        pc_update.cleanup_txn_files(internal, txn_id, keep_backup=True)
+        write_state(
+            phase="failed", mode="bridge_latest",
+            **{"from": journal.get("from", "1.1.18"), "to": journal.get("target_version", ""),
+               "target_build": journal.get("target_build", 0), "txn_id": txn_id,
+               "error": detail},
+        )
+        pc_update.write_localappdata_state({
+            "phase": "failed",
+            "from": journal.get("from", "1.1.18"),
+            "to": journal.get("target_version", ""),
+            "target_build": journal.get("target_build", 0),
+            "txn_id": txn_id,
+            "error": detail,
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        })
+        log(f"[BRIDGE] {detail}")
+        return False
+    journal["state"] = "rolled_back"
+    journal["error"] = "RunOnce 启动恢复：上次升级中断，已恢复桥接版"
+    journal["recovery_errors"] = errors
+    pc_update.write_journal(internal, journal)
+    pc_update.cleanup_txn_files(internal, txn_id, keep_backup=False)
+    pc_update.clear_runonce()
+    pc_update.remove_bridge_recovery(txn_id, delay=True)
+    write_state(
+        phase="rolled_back", mode="bridge_latest",
+        **{"from": journal.get("from", "1.1.18"), "to": journal.get("target_version", ""),
+           "target_build": journal.get("target_build", 0), "txn_id": txn_id,
+           "error": journal["error"]},
+    )
+    pc_update.write_localappdata_state({
+        "phase": "rolled_back",
+        "from": journal.get("from", "1.1.18"),
+        "to": journal.get("target_version", ""),
+        "target_build": journal.get("target_build", 0),
+        "txn_id": txn_id,
+        "error": journal["error"],
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    })
+    log(f"[BRIDGE] RunOnce 恢复完成，错误: {errors or '无'}")
+    return True
 
 
 # ============================================================
@@ -764,12 +1284,11 @@ def _pause():
 
 def main():
     parser = argparse.ArgumentParser(description="gf2gacha_XKL 独立更新器")
-    parser.add_argument("--rollback", action="store_true", help="把上一版本换回来")
-    parser.add_argument("--reason", default="用户手动回滚", help="回滚原因（写进日志）")
     parser.add_argument("--url", default="", help="直接指定更新包地址")
     parser.add_argument("--sha256", default="", help="更新包 sha256")
     parser.add_argument("--size", default="", help="更新包字节数")
     parser.add_argument("--to", default="", help="目标版本号")
+    parser.add_argument("--bridge-update", action="store_true", help="桥接版签名清单更新")
     args, _ = parser.parse_known_args()
 
     setup_logging()
@@ -778,14 +1297,8 @@ def main():
     log(f"[UPDATER] 安装根目录: {get_app_root_path()}")
     log("=" * 50)
 
-    if args.rollback:
-        ok = do_rollback(args.reason, relaunch=os.environ.get("GF2XKL_SKIP_LAUNCH") != "1")
-        if ok:
-            log("[UPDATER] 回滚完成，3 秒后自动关闭窗口")
-            time.sleep(3)
-            return
-        print("\n按回车键退出...")
-        _pause()
+    if args.bridge_update or (not args.url and _local_version_data().get("channel") == "bridge"):
+        run_bridge_update()
         return
 
     state = read_state()

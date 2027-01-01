@@ -52,6 +52,7 @@ a_main = Analysis(
         + [
             ('frontend/dist', 'frontend/dist'),
             ('version.json', '.'),
+            ('pc-1.pub', '.'),
         ]
     ),
     hiddenimports=[
@@ -61,6 +62,7 @@ a_main = Analysis(
         'backend.applog',
         'backend.icon_cache',
         'backend.record_exchange',
+        'backend.pc_update',
         'openpyxl',
         'openpyxl.workbook',
         'openpyxl.reader.excel',
@@ -108,8 +110,9 @@ a_updater = Analysis(
     binaries=[],
     datas=[
         ('version.json', '.'),
+        ('pc-1.pub', '.'),
     ],
-    hiddenimports=[],
+    hiddenimports=['backend.pc_update'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -119,8 +122,6 @@ a_updater = Analysis(
         'clr',
         'clr_loader',
         'mitmproxy',
-        'OpenSSL',
-        'cryptography',
         'PIL',
         'pygame',
         'numpy',

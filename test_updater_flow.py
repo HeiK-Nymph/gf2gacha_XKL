@@ -362,18 +362,16 @@ def main():
         check("旧版独有文件回来了", (install / "_internal" / "old_only.txt").exists())
         check("日志记录了自动回滚", "自动回滚" in read_updater_log(install))
 
-        # ---------------- 场景9：--rollback 显式回滚 ----------------
-        print("\n[场景9] updater --rollback 显式回滚")
-        install = build_install(tmp / "s9")
-        write_intent(install, f"{server.base}/gf2gacha_XKL.zip", good_sha, good_size)
-        run_updater(install)                      # 先切到新版（state=switched，备份还在）
-        check("先切到新版", json.loads((install / "_internal" / "version.json").read_text(encoding="utf-8"))["current_version"] == NEW_VERSION)
-        run_updater(install, extra_args=["--rollback", "--reason", "演练手动回滚"])
-        state = read_state(install)
-        check("回到旧版本", json.loads((install / "_internal" / "version.json").read_text(encoding="utf-8"))["current_version"] == OLD_VERSION)
-        check("state = rolled_back", state.get("phase") == "rolled_back", state)
-        check("记录回滚原因", "演练手动回滚" in (state.get("error") or ""), state.get("error"))
-        check("用户数据仍在", (install / "_internal" / "records" / "test.json").exists())
+        # ---------------- 场景9：手动回滚接口已移除 ----------------
+        print("\n[场景9] 手动回滚接口已移除")
+        proc = subprocess.run(
+            [sys.executable, str(UPDATER), "--help"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, cwd=str(ROOT), timeout=60,
+        )
+        help_text = (proc.stdout or "") + (proc.stderr or "")
+        check("帮助中不再提供 --rollback", "--rollback" not in help_text, help_text)
+        check("帮助中不再提供 --reason", "--reason" not in help_text, help_text)
 
         # ---------------- 场景10：看门狗判定（纯函数） ----------------
         print("\n[场景10] 看门狗判定逻辑")

@@ -503,7 +503,7 @@
       </template>
     </AppDialog>
 
-    <!-- 上次更新未完成：查看日志 / 一键回滚 / 继续使用 -->
+    <!-- 上次更新未完成：查看日志 / 继续使用 -->
     <AppDialog
       v-model="updateNoticeVisible"
       :title="updateNotice.rolled_back ? '更新失败，已自动回滚' : '上次更新未完成'"
@@ -517,7 +517,6 @@
       </div>
       <template #footer>
         <AppButton variant="quiet" @click="openUpdateLog">查看更新日志</AppButton>
-        <AppButton v-if="updateNotice.can_rollback" variant="danger" @click="rollbackUpdate">回滚到上一版本</AppButton>
         <AppButton variant="primary" @click="dismissUpdateNotice">继续使用</AppButton>
       </template>
     </AppDialog>
@@ -1544,26 +1543,6 @@
     }
   }
 
-  // 一键回滚：后端会拉起 updater.exe --rollback 并关掉本程序
-  const rollbackUpdate = async () => {
-    const ok = await confirmDialog({
-      title: '回滚确认',
-      message: '将回滚到上一个版本并自动重新启动程序，确定吗？',
-      confirmText: '回滚',
-      danger: true,
-    })
-    if (!ok) return
-    updateNoticeVisible.value = false
-    try {
-      const res = await window.pywebview.api.rollback_update()
-      if (!res || res.status !== 'success') {
-        toast.error((res && res.msg) || '启动回滚失败')
-      }
-    } catch (e) {
-      toast.error(`启动回滚失败: ${e.message || e}`)
-    }
-  }
-
   // 手动检查更新
   const checkUpdate = async () => {
     try {
@@ -1593,9 +1572,13 @@
   }
 
   // 导入记录（内部方法）
+  let recordRequest = 0
   const importRecordInternal = async (recordId) => {
+    const request = ++recordRequest
+    const stale = () => disposed || request !== recordRequest || String(selectedRecordId.value) !== String(recordId)
     try {
       const res = await window.pywebview.api.import_record(recordId)
+      if (stale()) return
       if (res.status == 'success') {
         gachaRecordStore.gacha = res.data
         // 不显示导入成功提示，因为用户可能快速切换
@@ -1604,6 +1587,7 @@
         toast.error(res.msg)
       }
     } catch (e) {
+      if (stale()) return
       console.error('[ERROR] 导入记录异常:', e)
       toast.error(`导入记录失败: ${e.message || e}`)
     }

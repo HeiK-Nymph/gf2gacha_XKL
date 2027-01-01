@@ -1,6 +1,15 @@
 import os
 import sys
 
+# RunOnce recovery copy: restore an interrupted bridge second-hop transaction.
+if __name__ == "__main__" and sys.argv[1:2] == ["--recover-bridge"]:
+    if len(sys.argv) != 4:
+        raise SystemExit(2)
+    os.environ["GF2XKL_APP_ROOT"] = sys.argv[2]
+    import updater
+    updater.run_bridge_recovery(sys.argv[2], sys.argv[3])
+    raise SystemExit(0)
+
 # Run from the launcher's temporary copy before loading desktop dependencies.
 if __name__ == "__main__" and sys.argv[1:2] == ["--update-worker"]:
     if not os.environ.get("GF2XKL_APP_ROOT"):
@@ -43,7 +52,7 @@ from pathlib import Path
 import requests
 
 from backend.announcement import AnnouncementService
-from backend import record_exchange
+from backend import record_exchange, desktop_records
 
 # 添加backend路径
 sys.path.insert(0, str(Path(__file__).parent / "backend"))
@@ -174,6 +183,7 @@ class GachaApp:
         self._ssr_refresh_started = False
         self.last_capture = None               # mitmproxy 最近一次捕获（内存里的状态）
         self._pending_update = {}              # 最近一次"检查更新"的结果（供 start_update 写进状态文件）
+        self._bridge_auto_scheduled = False
         # 新增：版本管理
         self.version = self._load_version()
         # 从本地 version.json 读取远程版本检查地址（R2）
@@ -579,7 +589,7 @@ class GachaApp:
         """获取所有已保存的记录列表"""
         try:
             print("[INFO] 正在获取记录列表...")
-            records_dir = Path(__file__).parent / "records"
+            records_dir = desktop_records.directory(Path(__file__).parent / "records")
             print(f"[INFO] records目录路径: {records_dir}")
 
             # 如果目录不存在，自动创建
@@ -612,7 +622,7 @@ class GachaApp:
 
     def import_record(self, record_id):
         try:
-            records_dir = Path(__file__).parent / "records"
+            records_dir = desktop_records.directory(Path(__file__).parent / "records")
             input_file = records_dir / f"{record_id}.json"
 
             if not input_file.exists():
@@ -648,7 +658,7 @@ class GachaApp:
                     "status": "error",
                     "msg": "记录名不合法（只允许数字/字母/下划线/冒号/中划线）",
                 }
-            records_dir = Path(__file__).parent / "records"
+            records_dir = desktop_records.directory(Path(__file__).parent / "records")
             records_dir.mkdir(exist_ok=True)
             output_file = records_dir / f"{record_id}.json"
             if output_file.exists():
@@ -739,7 +749,7 @@ class GachaApp:
         return str(result[0]), None
 
     def _record_file(self, record_id):
-        return Path(__file__).parent / "records" / f"{record_id}.json"
+        return desktop_records.directory(Path(__file__).parent / "records") / f"{record_id}.json"
 
     def _count_pool_records(self, record_id):
         keys = record_exchange.XKL_POOL_KEYS
@@ -1107,6 +1117,9 @@ class GachaApp:
         - 不要求连续重叠，任意位置的重复都能检测到
         - 数学上保证唯一性（同一条记录无论获取多少次fakeId不变）
         """
+        merged = desktop_records.merged(new_pages, old_pages)
+        if merged is not None:
+            return self._rebuild_pages(merged)
         # === 步骤1: 扁平化记录列表 ===
         new_records = []
         for page in new_pages:
@@ -1364,7 +1377,7 @@ class GachaApp:
             'check_cert_status', 'install_cert', 'uninstall_cert', 'open_github', 'open_log_file',
             'prefetch_share_images', 'get_cached_images', 'copy_image_to_clipboard',
             'get_update_status', 'mark_update_ok', 'dismiss_update_status',
-            'rollback_update', 'start_update',
+            'start_update',
             "get_announcement", 'mark_announcement_seen',
             'get_key_export_status', 'start_key_export', 'copy_key_to_clipboard',
             'get_community_status', 'bind_community', 'community_one_click', 'set_community_auto', 'community_progress',
@@ -1402,8 +1415,61 @@ class GachaApp:
         except Exception as e:
             print(f"[WARNING] 清理旧更新器失败: {e}")
     
+    def _is_bridge_version(self):
+        return self.version.get("channel") == "bridge"
+
+    def _bridge_check_update(self):
+        """桥接版只读签名清单的 latest 入口，拒绝篡改、暂停、降级和错误来源。"""
+        from backend import pc_update
+
+        internal = Path(__file__).parent
+        local_version = self.version.get("current_version") or "1.1.18"
+        local_build = self.version.get("build")
+        if type(local_build) is not int:
+            local_build = pc_update.BRIDGE_BUILD
+        print(f"[UPDATE] 桥接版清单地址: {self.version_url}")
+        try:
+            pubkey = pc_update.load_public_key(internal / f"{pc_update.KEY_ID}.pub")
+            raw = pc_update.fetch_manifest(self.version_url, timeout=8)
+            result = pc_update.evaluate_bridge_manifest(
+                raw, pubkey, internal, local_version, local_build,
+            )
+        except pc_update.UpdateError as exc:
+            print(f"[UPDATE] 清单校验失败({exc.code}): {exc.message}")
+            return {"status": "error", "has_update": False, "message": exc.message}
+        except Exception as exc:
+            print(f"[UPDATE] 获取签名清单失败: {exc}")
+            return {"status": "error", "has_update": False, "message": f"检查更新失败: {exc}"}
+        if result.get("status") == "paused":
+            print("[UPDATE] 签名清单已暂停 latest 发布")
+            return {"status": "success", "has_update": False, "paused": True,
+                    "message": "更新已暂停"}
+        latest = result["latest"]
+        remote_version = latest["current_version"]
+        print(f"[UPDATE] 签名清单有效: target={remote_version} build={latest['build']} "
+              f"revision={result['revision']}")
+        if _version_tuple(remote_version) <= _version_tuple(local_version):
+            print("[UPDATE] 当前已是最新版本")
+            return {"status": "success", "has_update": False,
+                    "message": "当前已是最新版本"}
+        return {
+            "status": "success",
+            "has_update": True,
+            "latest_version": remote_version,
+            "target_build": latest["build"],
+            "revision": result["revision"],
+            "download_url": latest["download_url"],
+            "sha256": latest["sha256"],
+            "size": latest["size"],
+            "notes": latest.get("update_info", ""),
+            "mode": "bridge_latest",
+            "message": f"发现新版本 v{remote_version}",
+        }
+
     def check_update(self):
         """检查更新（直连 R2，不修改系统代理）"""
+        if self._is_bridge_version():
+            return self._bridge_check_update()
         print("=" * 50)
         print("[UPDATE] 开始检查更新...")
         print(f"[UPDATE] 版本检查URL: {self.version_url}")
@@ -1489,23 +1555,40 @@ class GachaApp:
             # 把"要更新到什么版本、包在哪、sha256 是多少"先写进状态文件，
             # 更新器读它来干活（也方便下次启动时判断上次更新走到哪一步）
             info = self._pending_update or {}
-            _write_update_state(
-                phase="starting",
-                **{
-                    "from": self.version.get("current_version", ""),
-                    "to": info.get("latest_version", ""),
-                    "download_url": info.get("download_url", ""),
-                    "sha256": info.get("sha256", ""),
-                    "size": info.get("size", 0),
-                    "error": "",
-                },
-            )
+            bridge_mode = self._is_bridge_version()
+            if bridge_mode and not info.get("download_url"):
+                checked = self.check_update()
+                if checked.get("status") != "success" or not checked.get("has_update"):
+                    return {
+                        "status": "error",
+                        "message": checked.get("message") or "没有可用更新",
+                    }
+                info = checked
+                self._pending_update = info
+            state_fields = {
+                "from": self.version.get("current_version", ""),
+                "to": info.get("latest_version", ""),
+                "download_url": info.get("download_url", ""),
+                "sha256": info.get("sha256", ""),
+                "size": info.get("size", 0),
+                "error": "",
+            }
+            if bridge_mode:
+                state_fields.update({
+                    "mode": "bridge_latest",
+                    "target_build": info.get("target_build", 0),
+                    "revision": info.get("revision", 0),
+                })
+            _write_update_state(phase="starting", **state_fields)
             print(f"[UPDATE] 更新意图已写入状态文件: {_update_state_path()}")
             print(f"[UPDATE] 更新器路径: {updater_path}")
-            
+
             # 启动更新器（独立进程）
+            command = [str(updater_path)]
+            if bridge_mode:
+                command.append("--bridge-update")
             subprocess.Popen(
-                [str(updater_path)],
+                command,
                 cwd=str(_app_root()),
                 creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
             )
@@ -2193,9 +2276,9 @@ class GachaApp:
         needs_attention = phase in (
             "starting", "downloading", "verified", "extracted", "switching",
             "switched", "failed", "rolled_back",
+            "backed_up", "installing", "health_check", "rolling_back",
+            "rollback_requested",
         )
-        # 回滚备份还在 -> 可以一键回滚（新版已经被换掉了就没有了）
-        can_rollback = (_app_root() / "_internal_old").exists() and phase not in ("rolled_back",)
         if needs_attention:
             print(f"[UPDATE] 上次更新未完成: phase={phase} error={state.get('error') or '无'}")
         return {
@@ -2203,7 +2286,8 @@ class GachaApp:
             "phase": phase,
             "needs_attention": needs_attention,
             "rolled_back": phase == "rolled_back",
-            "can_rollback": can_rollback,
+            # 手动回滚已取消；保留字段兼容旧前端，固定 false。
+            "can_rollback": False,
             "from": state.get("from") or "",
             "to": state.get("to") or "",
             "error": state.get("error") or "",
@@ -2211,41 +2295,7 @@ class GachaApp:
             "updater_log": str(Path(__file__).parent / "logs" / "updater.log"),
         }
 
-    def rollback_update(self):
-        """一键回滚：拉起 updater.exe --rollback，然后关掉自己（不然 _internal 改不了名）"""
-        try:
-            candidates = [_app_root() / "updater.exe", _app_root() / "_internal" / "updater.exe"]
-            updater_path = next((path for path in candidates if path.exists()), None)
-            if updater_path is None:
-                return {"status": "error", "msg": "找不到更新器，无法回滚"}
-            if not (_app_root() / "_internal_old").exists():
-                return {"status": "error", "msg": "没有可用的回滚备份"}
-
-            _write_update_state(phase="rollback_requested")
-            subprocess.Popen(
-                [str(updater_path), "--rollback", "--reason", "用户在界面上选择回滚"],
-                cwd=str(_app_root()),
-                creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
-            )
-            print("[UPDATE] 已启动回滚流程，主程序即将退出")
-            # 与正常更新一致，由 on_closed 统一恢复代理，避免重复切换。
-            if self.window:
-                self.window.destroy()
-            return {"status": "success", "msg": "正在回滚"}
-        except Exception as e:
-            print(f"[ERROR] 启动回滚失败: {e}")
-            return {"status": "error", "msg": f"启动回滚失败: {e}"}
-
-    def mark_update_ok(self):
-        """主程序界面成功启动时调用：更新流程收尾（写 ok + 清理备份/临时文件）"""
-        state = _read_update_state()
-        if not state or state.get("phase") == "ok":
-            return {"status": "success", "cleaned": []}
-
-        app_root = _app_root()
-        # 先落 ok：万一下面清理到一半崩了，也不会让用户下次启动看到"更新未完成"
-        _write_update_state(phase="ok", error="")
-
+    def _cleanup_update_leftovers(self, app_root):
         cleaned = []
         # 回滚备份：新版已经成功跑起来，可以删了（不占用户空间）
         for leftover in (app_root / "_internal_old", app_root / "_internal_broken",
@@ -2261,12 +2311,95 @@ class GachaApp:
                     cleaned.append(leftover.name)
                 except Exception as e:
                     print(f"[WARNING] 清理 {leftover} 失败: {e}")
+        return cleaned
 
+    def mark_update_ok(self):
+        """主程序界面成功启动时调用：更新流程收尾（写 ok + 清理备份/临时文件）"""
+        state = _read_update_state()
+        if not state or state.get("phase") == "ok":
+            cleaned = self._cleanup_update_leftovers(_app_root())
+            if cleaned:
+                print(f"[UPDATE] 更新流程收尾完成，已清理: {', '.join(cleaned)}")
+            self._schedule_bridge_auto_update()
+            return {"status": "success", "cleaned": cleaned}
+
+        app_root = _app_root()
+        if state.get("mode") == "bridge_latest" and state.get("phase") in ("rolled_back", "failed"):
+            try:
+                from backend import pc_update
+                pc_update.write_auto_state(Path(__file__).parent, {
+                    "attempted_version": state.get("to") or "",
+                    "attempted_build": state.get("target_build") or 0,
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "last_result": state.get("phase"),
+                })
+            except Exception as exc:
+                print(f"[WARNING] 记录自动升级失败标记失败: {exc}")
+        # 先落 ok：万一下面清理到一半崩了，也不会让用户下次启动看到"更新未完成"
+        _write_update_state(phase="ok", error="")
+
+        cleaned = self._cleanup_update_leftovers(app_root)
         if cleaned:
             print(f"[UPDATE] 更新流程收尾完成，已清理: {', '.join(cleaned)}")
         else:
             print("[UPDATE] 更新流程收尾完成（没有需要清理的残留）")
+        self._schedule_bridge_auto_update()
         return {"status": "success", "cleaned": cleaned}
+
+    def _schedule_bridge_auto_update(self):
+        """桥接版首次进入界面后，自动尝试一次第二跳（离线/暂停/失败不循环）。"""
+        if self._bridge_auto_scheduled or not self._is_bridge_version():
+            return
+        if not getattr(sys, "frozen", False) and os.environ.get("GF2XKL_ALLOW_DEV_AUTO") != "1":
+            return
+        if os.environ.get("GF2XKL_DISABLE_AUTO_BRIDGE", "").strip() == "1":
+            return
+        self._bridge_auto_scheduled = True
+        threading.Thread(target=self._bridge_auto_update_worker, name="bridge-auto", daemon=True).start()
+
+    def _bridge_auto_update_worker(self):
+        try:
+            from backend import pc_update
+
+            internal = Path(__file__).parent
+            app_root = _app_root()
+            # 等第一跳旧更新器退出、清理完成，避免同时改写安装目录
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                state = _read_update_state()
+                phase = state.get("phase") or ""
+                if phase in ("starting", "downloading", "verified", "backed_up",
+                             "installing", "switched", "health_check"):
+                    time.sleep(0.5)
+                    continue
+                if (app_root / "_internal_old").exists() or (app_root / "_update_tmp").exists():
+                    time.sleep(0.5)
+                    continue
+                break
+            time.sleep(1.0)
+            result = self.check_update()
+            if result.get("status") != "success" or not result.get("has_update"):
+                print("[BRIDGE] 自动检查第二跳：无可用更新")
+                return
+            target_version = result.get("latest_version", "")
+            target_build = result.get("target_build", 0)
+            auto_state = pc_update.read_auto_state(internal)
+            if (auto_state.get("attempted_version") == target_version
+                    and auto_state.get("attempted_build") == target_build):
+                print(f"[BRIDGE] 已自动尝试过 {target_version}，不再循环升级")
+                return
+            pc_update.write_auto_state(internal, {
+                "attempted_version": target_version,
+                "attempted_build": target_build,
+                "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            })
+            self._pending_update = result
+            print(f"[BRIDGE] 自动开始第二跳: {target_version} (build {target_build})")
+            response = self.start_update()
+            if not response or response.get("status") != "success":
+                print(f"[BRIDGE] 自动启动更新器失败: {response}")
+        except Exception as exc:
+            print(f"[BRIDGE] 自动第二跳异常: {exc}")
 
     def dismiss_update_status(self):
         """用户点了"我知道了"：不要再重复提示同一次未完成的更新"""
@@ -2337,6 +2470,18 @@ class GachaApp:
         print("少女前线抽卡记录工具")
         print(f"[INFO] 当前版本: v{self.version.get('current_version', '1.0.0')}")
         print("=" * 50)
+
+        # 桥接版：恢复上次第二跳中断的事务（当前运行的是桥接版，说明尚未切换成功）
+        if self._is_bridge_version():
+            try:
+                from backend import pc_update
+                recovered = pc_update.recover_interrupted(
+                    _app_root(), Path(__file__).parent, log=print,
+                )
+                if recovered.get("recovered"):
+                    print(f"[BRIDGE] 已恢复中断的第二跳事务: {recovered.get('txn_id')}")
+            except Exception as exc:
+                print(f"[WARNING] 恢复中断事务失败: {exc}")
 
         # 启动时先把捕获状态写进日志，排障时一眼能看到「到底有没有抓到过」
         try:
