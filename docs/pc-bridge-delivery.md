@@ -73,6 +73,7 @@ Remove-Item .runtime\native-gnu -Recurse -Force -ErrorAction SilentlyContinue
   - 桥接包：`https://r2.gf2gacha-xkl.uk/releases/pc/bridge/1.1.18-10118.zip`
   - 原生包：`https://r2.gf2gacha-xkl.uk/releases/pc/stable/2.0.0-20000.zip`
   - 版本清单：`https://r2.gf2gacha-xkl.uk/version.json`（revision 6）
+- 固定直链：`https://r2.gf2gacha-xkl.uk/gf2gacha_XKL.zip` 已同步为 2.0.0 原生包（与 `releases/pc/stable/2.0.0-20000.zip` 同字节）；官网与 README 使用该固定链接，始终指向最新正式版；`upload_release` 后续发布 PC 时会自动同步该直链，旧客户端仍按清单顶层 1.1.18 桥接入口两跳升级到 2.0.0。
 - GitHub Release：https://github.com/HeiK-Nymph/gf2gacha_XKL/releases/tag/v2.0.0 （资产：原生 ZIP、桥接 ZIP、`version.json`）。
 - 后续发版沿用上面「构建与签名」命令，并按 `git_push → upload_release → github_release` 顺序执行。
 

@@ -42,12 +42,14 @@ Pages 的 `Source` 已经设成 **GitHub Actions**；首次启用必须去仓库
 
 ## 下载信息从哪来
 
-`src/data/releases.js` 里保存了两个平台的 R2 地址、文件名、体积和 sha256，页面加载后会再尝试
-读取 R2 上的 `version.json` / `version_android.json` 覆盖它们：
+`src/data/releases.js` 里保存了各平台的兜底版本信息，页面加载后会再尝试读取 R2 上的
+`version.json` / `version_android.json` 覆盖它们。电脑版的下载链接是桶根固定直链
+`gf2gacha_XKL.zip`（始终为最新正式版），版本 / 大小 / sha256 读取 `version.json` 的
+`latest` 条目（稳定原生版）；旧版客户端仍按顶层 bridge 入口自动两跳升级。
 
 | 平台 | 版本文件 | 安装包 |
 |---|---|---|
-| 电脑版 | `https://r2.gf2gacha-xkl.uk/version.json` | `https://r2.gf2gacha-xkl.uk/gf2gacha_XKL.zip` |
+| 电脑版 | `https://r2.gf2gacha-xkl.uk/version.json`（`latest` 条目） | `https://r2.gf2gacha-xkl.uk/gf2gacha_XKL.zip`（固定直链，每次发版更新为最新原生版） |
 | 手机版 | `https://r2.gf2gacha-xkl.uk/version_android.json` | `https://r2.gf2gacha-xkl.uk/gf2gacha_XKL_android.apk` |
 
 R2 桶 `gf2gachaxkl` 已配好 CORS 策略，所以页面加载时会直接读到最新的版本号（页脚会显示

@@ -8,6 +8,8 @@ export const GUIDE_URL = 'https://www.bilibili.com/video/BV1M7AGzuEPk'
  * 各平台的发布信息。
  * version / size / sha256 是 R2 读不到时的兜底值，
  * 页面加载后会尝试用远端 version.json 覆盖。
+ * 电脑版使用桶根固定直链 gf2gacha_XKL.zip（始终为最新正式版），
+ * 版本/大小/摘要读取 version.json 的 latest 条目（稳定原生版）。
  */
 export const platforms = [
   {
@@ -19,10 +21,11 @@ export const platforms = [
     fileName: 'gf2gacha_XKL.zip',
     downloadUrl: `${R2_BASE}/gf2gacha_XKL.zip`,
     versionUrl: `${R2_BASE}/version.json`,
-    version: '1.1.17',
-    size: 26421680,
-    sha256: '0463e38ce5cec0d63bf2373dcce7c5b2818e658a9ceb3c874d4bdcdcc874ce41',
-    summary: '通过本机代理读取游戏请求。',
+    useLatest: true,
+    version: '2.0.0',
+    size: 3173846,
+    sha256: 'ee03eac571f78b65d4e64315690165337087c76e58668575cb8f8333ba1df070',
+    summary: '通过本机代理读取游戏请求，单文件原生版。',
     requirements: ['系统：Windows 10 / 11', '首次需装一次 mitmproxy 证书', '进一次「招募 · 访问详情」完成捕获'],
     steps: [
       '解压后运行主程序，点「安装证书」并按指引安装到受信任的根证书颁发机构。',

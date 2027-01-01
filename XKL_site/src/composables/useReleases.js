@@ -21,6 +21,17 @@ async function fetchJson(url) {
 
 function merge(platform, remote) {
   if (!remote || typeof remote !== 'object') return { ...platform, live: false }
+  if (platform.useLatest) {
+    const latest = remote.latest
+    if (!latest || typeof latest !== 'object') return { ...platform, live: false }
+    return {
+      ...platform,
+      version: latest.current_version || platform.version,
+      size: Number.isFinite(latest.size) ? latest.size : platform.size,
+      sha256: latest.sha256 || platform.sha256,
+      live: true,
+    }
+  }
   const url = typeof remote.download_url === 'string' && remote.download_url.startsWith('https://')
     ? remote.download_url
     : platform.downloadUrl
