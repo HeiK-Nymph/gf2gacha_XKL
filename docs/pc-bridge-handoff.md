@@ -12,8 +12,7 @@
 
 ## 当前状态
 
-- revision 6 候选包（桥接 1.1.18 + 原生 2.0.0 单文件，`package_format=3`）已构建、签名、预检并通过自动化验收；**待独立复验后再评估发布**。
-- 线上 R2 尚未上传（当前仍是未签名 1.1.17 单入口清单）。
+- revision 6（桥接 1.1.18 + 原生 2.0.0 单文件，`package_format=3`）已于 2027-01-02 发布：源码提交 `f8093d4` 推送 `origin/main`；R2 已上传两包与 `version.json`（revision 6）；GitHub Release [v2.0.0](https://github.com/HeiK-Nymph/gf2gacha_XKL/releases/tag/v2.0.0) 已发布（附原生 ZIP、桥接 ZIP、`version.json`）；公网回读校验通过。
 - 交付物摘要、要点与验收见[交付说明](pc-bridge-delivery.md)；架构与协议要点见[工程要点](engineering-pc-slim.md)。
 
 ## 更新协议（已落地）
@@ -32,4 +31,4 @@
 ## 实机验证重点与未验证项
 
 - 在干净的 Windows x64 环境中按 `docs/rust-api-matrix.md` 逐项报告实测、失败和未验证项，单列 WebView2 缺失、窗口交互、实际粘贴、内存峰值和启动耗时。
-- 仍待实机验证：真实旧版 1.1.17/1.1.18 → 2.0.0 升级链路与真实 Documents 数据迁移、真实重启登录触发 RunOnce、WebView2 缺失提示、Documents 重定向与磁盘不足、公告离线/弹窗、文件选择框取消、窗口最小化/最大化、原生界面点击“检查更新/立即更新”，以及线上 R2 发布后的真实域名复测（见[交付说明：剩余事项](pc-bridge-delivery.md#recheck)）。
+- 仍待实机验证：真实旧版 1.1.17/1.1.18 → 2.0.0 升级链路与真实 Documents 数据迁移、真实重启登录触发 RunOnce、WebView2 缺失提示、Documents 重定向与磁盘不足、公告离线/弹窗、文件选择框取消、窗口最小化/最大化、原生界面点击“检查更新/立即更新”，以及真实域名下的客户端两跳升级/检查更新实机复测（发布物已做公网回读哈希校验；见[交付说明：剩余事项](pc-bridge-delivery.md#recheck)）。

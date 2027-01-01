@@ -9,7 +9,7 @@
 - **可靠性修复**：更新 worker 提交与自动回滚统一终态收尾——依次核对安装文件、写 `journal.json` 终态、同步 `updates/current.json`、同步 `logs/update_state.json`（`finalized=true`），全部确认后才清理备份/恢复副本/本事务 RunOnce 登记；任一步失败保留重试依据，并记录事务 ID、失败文件、阶段与系统错误；启动恢复重试会同步索引与对外状态、清除过期 `failed`，且不覆盖其他事务的状态、索引与登记；已确认提交的新版不因后续写入失败被回退。
 - **旧文件保护**：仅当 `package.json` 为严格格式 2 清单、字段/文件集合（EXE+DLL）/旧 DLL 摘要均匹配时，才备份并清理 `WebView2Loader.dll` 与 `package.json`；无关同名用户文件保留。
 
-## 交付物与版本（revision 6，暂缓发布）
+## 交付物与版本（revision 6，已发布）
 
 | 项目 | 值 |
 | --- | --- |
@@ -19,6 +19,8 @@
 | 签名清单 | `release/version.json`，revision 6，SHA-256 `6d26c0df70657a6e7b04a7d97673f76a932dd3598803df98d05ad7e15de5a035`；顶层 bridge 1.1.18 + `latest.enabled=true` stable 2.0.0、`package_format=3`；正式 `pc-1` 私钥签名并通过预检 |
 | 公钥 | 仓库根目录 `pc-1.pub`，SHA-256 `acb203e43ddc649bf470cfa0159823976550d487e1fe785b594df3bde7088810`（桥接包内 `_internal/pc-1.pub` 一致） |
 | 私钥 | 离线保存在 `D:\MyProject\本地转移\pc-update-key\pc-1.key`（不入库、不外发）；同一密钥长期复用，仅丢失/泄露时更换 `key_id` 并重发客户端 |
+
+**发布状态（2027-01-02）**：源码提交 `f8093d4` 已推送 `origin/main`；R2 已上传两包与 `version.json`（源站与公网回读校验通过）；GitHub Release `v2.0.0` 已发布（附原生 ZIP、桥接 ZIP、`version.json`）：https://github.com/HeiK-Nymph/gf2gacha_XKL/releases/tag/v2.0.0 。
 
 ## 主要行为与约束
 
@@ -37,6 +39,7 @@
 - worker 终态写入故障注入 `tools/test_native_update_terminal.py`：165/165（成功提交与健康检查失败自动恢复 × `journal.json`/`current.json`/`update_state.json` 6 种组合，覆盖首次失败、阻断重试、解除后重试、重复执行）；逐例退出码、EXE 摘要、三个状态文件、`get_update_status`、备份/恢复副本与 RunOnce 登记记录于 `.runtime/r18-final-worker-terminal/report.json`；恢复套件报告在 `.runtime/r18-final-recovery/r18-report.json`。
 - 升级回归：原生自更新（build 20001 成功提交、错误回执自动回滚）、第一跳 1.1.17→1.1.18、第二跳格式 3（超时/过期/错误 build 回执/同名文件保护/旧三文件清理）、桥接自动回跳、桥接启动恢复、桥接 RunOnce 中断/提交/失败重试、连续两跳与数据迁移均 DONE PASS。
 - 10 个 Python 回归文件 + `test_pc_preflight` + 14 项 core 测试 + `pc_preflight --revision 5`（验证 revision 6）全部通过。
+- 发布后公网回读：`version.json`（revision 6）与两包的大小、SHA-256 均与本地发布物一致；GitHub Release `v2.0.0` 三个资产摘要校验通过。
 - 实包验收使用隔离安装目录、`LOCALAPPDATA` 与数据目录，不写入真实 Documents 记录；测试日志在 `.runtime/codex-tool-runs/`（不提交）。
 
 ## 构建与签名（仓库根目录）
@@ -63,18 +66,20 @@ Remove-Item .runtime\native-gnu -Recurse -Force -ErrorAction SilentlyContinue
 & D:\python\python.exe tools\test_native_update_terminal.py --exe release\gf2gacha_XKL_2.0.0_win-x64\gf2gacha_XKL\gf2gacha_XKL.exe --target-exe .runtime\r18-native-build20001.exe
 ```
 
-## 发布步骤（暂停执行；待独立复验后按新清单核对版本、build、路径与摘要）
+## 发布记录（2027-01-02 已完成）
 
-1. 上传桥接包到 `https://r2.gf2gacha-xkl.uk/releases/pc/bridge/1.1.18-10118.zip`。
-2. 上传原生包到 `https://r2.gf2gacha-xkl.uk/releases/pc/stable/2.0.0-20000.zip`。
-3. 按真实路径重新下载两个包，核对大小与 SHA-256 与 `release/version.json` 一致。
-4. 最后上传新版 `release/version.json` 到 `https://r2.gf2gacha-xkl.uk/version.json`（线上当前仍是未签名 1.1.17 单入口清单）。
-5. 上传后用真实域名复测两跳与原生“检查更新”。
+- 源码：`f8093d4` 已推送 `origin/main`。
+- R2（桶 `gf2gachaxkl`，安装包先传、`version.json` 最后发布，源站与公网回读校验通过）：
+  - 桥接包：`https://r2.gf2gacha-xkl.uk/releases/pc/bridge/1.1.18-10118.zip`
+  - 原生包：`https://r2.gf2gacha-xkl.uk/releases/pc/stable/2.0.0-20000.zip`
+  - 版本清单：`https://r2.gf2gacha-xkl.uk/version.json`（revision 6）
+- GitHub Release：https://github.com/HeiK-Nymph/gf2gacha_XKL/releases/tag/v2.0.0 （资产：原生 ZIP、桥接 ZIP、`version.json`）。
+- 后续发版沿用上面「构建与签名」命令，并按 `git_push → upload_release → github_release` 顺序执行。
 
 <a id="recheck"></a>
 ## 剩余事项与未验证项
 
-- 线上 R2 上传与真实域名复测。
+- 真实域名下的客户端两跳升级与原生“检查更新”实机复测（发布物已做公网回读哈希校验，未用客户端经真实域名实际升级）。
 - 真实用户机的旧 Python 1.1.17/1.1.18 → 单文件 2.0.0 升级链路（含真实 Documents 数据迁移）。
 - 真实重启登录触发 RunOnce（目前仅隔离实包调用恢复入口 + 真实注册表断言）。
 - WebView2 Runtime 缺失提示、Documents 目录重定向与磁盘不足、公告离线/弹窗、文件选择框取消、窗口最小化/最大化、打开外链/日志、原生界面点击“检查更新/立即更新”。

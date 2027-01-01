@@ -43,4 +43,5 @@
 ## 7. 验收与结果
 
 - 自动化：Rust 41 项单测（`test-core.ps1` 另 14 项 core）、`verify.ps1` 单文件冒烟（4 次抽数 1/50000×3，代理不变）、恢复套件 `tools/test_native_recovery.py` 156 项、worker 终态故障注入 `tools/test_native_update_terminal.py` 165 项、两跳/自更新/桥接恢复场景、10 个 Python 回归文件与预检均通过；结果与命令见[交付说明](pc-bridge-delivery.md#verification)。
-- 未验证：真实用户机升级与真实 Documents 迁移、真实重启登录触发 RunOnce、WebView2 缺失、Documents 重定向/磁盘不足、公告离线/弹窗、文件对话框取消、窗口最小化/最大化、原生界面点击检查更新/立即更新、线上 R2 上传后的真实域名复测；见[剩余事项](pc-bridge-delivery.md#recheck)。
+- 发布：2027-01-02 已发布——源码 `f8093d4` 推送 `origin/main`；R2 上传两包与 `version.json`（revision 6）；GitHub Release [v2.0.0](https://github.com/HeiK-Nymph/gf2gacha_XKL/releases/tag/v2.0.0) 发布；详见[交付说明](pc-bridge-delivery.md)。
+- 未验证：真实用户机升级与真实 Documents 迁移、真实重启登录触发 RunOnce、WebView2 缺失、Documents 重定向/磁盘不足、公告离线/弹窗、文件对话框取消、窗口最小化/最大化、原生界面点击检查更新/立即更新、真实域名下的客户端两跳升级/检查更新实机复测（发布物已做公网回读校验）；见[剩余事项](pc-bridge-delivery.md#recheck)。
